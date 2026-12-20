@@ -1,0 +1,50 @@
+version: 2
+updates:
+  # NuGet packages. Works with per-project versions and with Central Package
+  # Management (Directory.Packages.props) once R-003 lands.
+  - package-ecosystem: nuget
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 10
+    commit-message:
+      prefix: "chore(deps)"
+    ignore:
+      # The libraries target net8.0; a new major of Microsoft.* / EF Core packages
+      # raises the minimum runtime for every consumer, so majors are a roadmap decision
+      # (see R-012), not an automatic bump.
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+      # Samples reference the library's own packages when built with
+      # UsePackageReferences=true; those versions follow the release, not Dependabot.
+      - dependency-name: "BulkSharp*"
+    groups:
+      microsoft:
+        patterns:
+          - "Microsoft.*"
+          - "System.*"
+      aspire:
+        patterns:
+          - "Aspire.*"
+      test-tooling:
+        patterns:
+          - "xunit*"
+          - "Microsoft.NET.Test.Sdk"
+          - "coverlet*"
+          - "Moq"
+          - "FluentAssertions"
+          - "NetArchTest*"
+          - "bunit"
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: "chore(ci)"
+    groups:
+      actions:
+        patterns:
+          - "*"
