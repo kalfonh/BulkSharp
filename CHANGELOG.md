@@ -5,6 +5,26 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- `BulkRowRecordQuery.SignalKeyPrefix` and `BulkRowRecordQuery.MaxPageSize`
+- `IBulkRowRecordRepository.QueryDistinctRowNumbersAsync(BulkRowRecordQuery)` to page the rows that match a filter,
+  and `IBulkRowRecordRepository.CountRowsByLatestStepStateAsync(Guid)` to count rows by their latest step state. Both
+  have default implementations, so existing custom repositories keep compiling; the in-memory and Entity Framework
+  repositories override them, and the EF versions run in SQL
+
+### Fixed
+- Signal endpoints (`POST /api/bulks/{id}/signal/{key}` and `.../fail`) found the waiting row only among the first
+  1000 waiting rows of an operation and returned 404 for later rows. They now look the row up by its indexed signal
+  key, and the key must match exactly: signalling `a` no longer completes a row waiting on `a:5`
+- `GET /api/bulks/{id}/rows` with a `state`, `stepName` or `rowId` filter stopped at 1000 matching records, so later
+  rows were missing and `totalCount` was too low. The filtered rows are now paged in the store
+- `GET /api/bulks/{id}/rows` dropped steps when a page of rows held more than 1000 records (for example 200 rows with
+  five or more steps each)
+- Retry recounted successful and failed rows by loading every row record of the operation into memory; it now uses
+  a grouped aggregate query
+
 ## [0.2.0] - 2026-08-09
 
 Makes BulkSharp frontend-agnostic: an HTTP API product with an optional Blazor UI, rather
