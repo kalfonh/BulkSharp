@@ -31,12 +31,18 @@
   </PropertyGroup>
 
   <PropertyGroup>
+    <!-- Target frameworks shipped by every library package (src/*) and exercised by every test project.
+         Package versions that must follow the target framework live in Directory.Build.targets. -->
+    <BulkSharpTargetFrameworks>net8.0;net10.0</BulkSharpTargetFrameworks>
+  </PropertyGroup>
+
+  <PropertyGroup>
     <Version>0.2.0</Version>
     <UsePackageReferences>false</UsePackageReferences>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.SourceLink.GitHub" Version="8.0.0" PrivateAssets="All"/>
+    <PackageReference Include="Microsoft.SourceLink.GitHub" Version="10.0.405" PrivateAssets="All"/>
   </ItemGroup>
 
   <PropertyGroup Condition="'$(GITHUB_ACTIONS)' == 'true'">

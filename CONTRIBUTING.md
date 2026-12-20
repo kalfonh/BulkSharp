@@ -16,7 +16,7 @@ We welcome contributions to BulkSharp! This document provides guidelines for con
 
 ### Prerequisites
 
-- .NET 8.0 SDK or later
+- .NET 10 SDK (pinned in `global.json`); install the .NET 8 runtime as well to run the `net8.0` tests
 - Visual Studio 2022 or VS Code with C# extension
 
 ### Building the Project

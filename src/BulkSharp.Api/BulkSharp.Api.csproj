@@ -1,11 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFrameworks>$(BulkSharpTargetFrameworks)</TargetFrameworks>
     <PackageId>BulkSharp.Api</PackageId>
     <Description>HTTP API endpoints for BulkSharp bulk operations, with no UI dependency. Reference this instead of BulkSharp.Dashboard to build a dashboard in any technology stack.</Description>
     <PackageTags>bulk;operations;api;minimal-api;http;headless</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
+    <!-- Swashbuckle brings Microsoft.Extensions.ApiDescription.Server, which tries to run this class
+         library as an app after build to emit swagger.json. Hosts generate their own documents. -->
+    <OpenApiGenerateDocuments>false</OpenApiGenerateDocuments>
   </PropertyGroup>
 
   <ItemGroup>

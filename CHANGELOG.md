@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- `net10.0` target for every package, alongside `net8.0`. On `net10.0` the packages depend on
+  the 10.0 releases of `Microsoft.Extensions.*` and EF Core; on `net8.0` they keep the 8.0 line
+- CI builds and tests each target framework in its own job
+
+### Changed
+- Building the repository requires the .NET 10 SDK (`global.json`)
+- `BulkSharp.Data.EntityFramework` on `net8.0` now depends on EF Core 8.0.34 (was 8.0.0),
+  which drops the High-severity `Microsoft.Data.SqlClient` 5.1.1 and
+  `Microsoft.Extensions.Caching.Memory` 8.0.0 advisories that the .NET 10 SDK's transitive
+  NuGet audit reports
+
 ## [0.2.0] - 2026-08-09
 
 Makes BulkSharp frontend-agnostic: an HTTP API product with an optional Blazor UI, rather
