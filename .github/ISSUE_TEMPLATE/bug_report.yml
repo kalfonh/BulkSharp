@@ -1,0 +1,54 @@
+name: Bug report
+description: Something in BulkSharp behaves differently from the docs or from what you expect.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report this. Please don't report security vulnerabilities here;
+        follow [SECURITY.md](https://github.com/kalfonh/BulkSharp/blob/main/SECURITY.md) instead.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: How to reproduce
+      description: The smallest operation, file and configuration that shows the problem. A failing test is ideal.
+      render: csharp
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: BulkSharp version
+      placeholder: 0.2.0
+    validations:
+      required: true
+  - type: dropdown
+    id: packages
+    attributes:
+      label: Packages involved
+      multiple: true
+      options:
+        - BulkSharp (core, processing)
+        - BulkSharp.Api
+        - BulkSharp.Dashboard
+        - BulkSharp.Data.EntityFramework
+        - BulkSharp.Files.S3
+        - BulkSharp.Gateway
+        - Not sure
+  - type: input
+    id: runtime
+    attributes:
+      label: .NET version, OS and database
+      placeholder: .NET 8.0.11, Linux container, SQL Server 2022
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or stack trace
+      render: text
