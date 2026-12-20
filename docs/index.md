@@ -18,6 +18,7 @@ View on GitHub
 <div class="landing-install">
 <span class="prompt">$</span> <code>dotnet add package BulkSharp</code>
 </div>
+<p class="landing-install-note">Published to GitHub Packages; nuget.org support is coming soon. <a href="getting-started/installation.md">Add the feed first</a>.</p>
 <div class="landing-section">
 <h2>Features</h2>
 <p class="section-subtitle">Everything you need for reliable bulk data processing at scale</p>

@@ -39,7 +39,7 @@ Ranked by value to a production adopter divided by effort. Sizes: **S** ≤ 1 da
 | 9 | R-009 | Supported schema lifecycle: EF migrations and SQL scripts, 0.1 → 0.2 → 0.3 upgrade | M | Data and schema | No | in progress (started 2026-12-20) | [#14](https://github.com/kalfonh/BulkSharp/issues/14), PR pending |
 | 10 | R-010 | Cross-process cancellation | S | Correctness | No | proposed | [#15](https://github.com/kalfonh/BulkSharp/issues/15) |
 | 11 | R-011 | Remove silent caps in signal lookup, row filtering and retry recount | S | Scalability, Correctness | No | proposed | [#16](https://github.com/kalfonh/BulkSharp/issues/16) |
-| 12 | R-012 | Target .NET 10 alongside .NET 8 | M | Packaging, Security | No | in progress (started 2026-12-20 as ".NET 9 and 10"; see ADR 0004 on .NET 9) | [#17](https://github.com/kalfonh/BulkSharp/issues/17), PR pending |
+| 12 | R-012 | Target .NET 9 and .NET 10 alongside .NET 8 | M | Packaging, Security | No | in progress (owner chose net8.0 + net9.0 + net10.0; see ADR 0004) | [#17](https://github.com/kalfonh/BulkSharp/issues/17), PR pending |
 
 ### Next (0.4.0: survives deploys and scales out)
 
@@ -124,9 +124,9 @@ Evidence links: "STATUS" = [scorecard](docs/project/STATUS.md#scorecard), "Rn" =
 - **Value:** production operators, security reviewers.
 
 #### R-004 Repo and CI hygiene
-- **Problem:** root `dotnet build` fails (AppHost needs .NET 9, itself out of support); CI grants `packages: write` to PR builds; no issue/PR templates, Dependabot, or "Unreleased" changelog section. Moves Project health, DX, Security.
+- **Problem:** root `dotnet build` fails (AppHost needs .NET 9, itself out of support; on SDK 10 the build then fails on NuGet audit because the AppHost's `Aspire.Hosting.AppHost` 13.1.2 is High, GHSA-f7vh-h5g3-7jrh, and `Aspire.Dashboard.Sdk` 13.1.2 is Critical, GHSA-4g86-54fm-h9h8, reported by the R-012 work; CI never builds the AppHost, so this is invisible); CI grants `packages: write` to PR builds; no issue/PR templates, Dependabot, or "Unreleased" changelog section. Moves Project health, DX, Security.
 - **Evidence:** S§5; `.github/` contains only `workflows/`.
-- **Scope:** `global.json`, AppHost csproj (to net10.0 or a solution filter), `ci.yml` permissions per job, `.github/ISSUE_TEMPLATE`, `.github/pull_request_template.md` (with "Roadmap item / STATUS impact" fields), `.github/dependabot.yml`, `CHANGELOG.md`. Not breaking.
+- **Scope:** `global.json`, AppHost csproj (upgrade Aspire to a patched version, move to net10.0, and build it in CI), `ci.yml` permissions per job, `.github/ISSUE_TEMPLATE`, `.github/pull_request_template.md` (with "Roadmap item / STATUS impact" fields), `.github/dependabot.yml`, `CHANGELOG.md`. Not breaking.
 - **Size:** S, 2 PRs. **Risk:** low. **Test:** CI green; `dotnet build BulkSharp.sln` succeeds on the pinned SDK.
 - **Value:** contributors.
 
@@ -188,11 +188,12 @@ Evidence links: "STATUS" = [scorecard](docs/project/STATUS.md#scorecard), "Rn" =
 - **Size:** S, 1–2 PRs. **Risk:** low. **Test:** 1 500 waiting rows, signal the last; 20 000-row filter; retry recount on 100k rows with bounded memory.
 - **Value:** large-file users.
 
-#### R-012 Target .NET 10 alongside .NET 8
+#### R-012 Target .NET 9 and .NET 10 alongside .NET 8
 - **Problem:** `net8.0` is the only target and left support on 2026-11-10. Moves Packaging, Security.
 - **Evidence:** STATUS "At a glance"; every `src/*/*.csproj`.
 - **Scope:** all `src` projects (`TargetFrameworks`), tests run on both, CI SDK matrix, `global.json`, dependency versions per TFM. Not breaking.
-- **Approach:** multi-target `net8.0;net10.0` in 0.3 so current users can move at their pace; drop `net8.0` in the first release after 1.0 or by 0.5, whichever is first. See [ADR 0004](docs/project/decisions/0004-target-frameworks.md). Rejected: `net10.0` only now (strands users mid-migration); adding `net11.0` (STS, add when a feature needs it).
+- **Owner decision (2026-12-20):** target `net8.0;net9.0;net10.0`; pin SDK 10. Under SDK 10 the net8.0 build resolves EF Core 8.0.34, which clears the High SqlClient and Caching.Memory advisories (reported by the R-012 work).
+- **Original approach:** multi-target `net8.0;net10.0` in 0.3 so current users can move at their pace; drop `net8.0` in the first release after 1.0 or by 0.5, whichever is first. See [ADR 0004](docs/project/decisions/0004-target-frameworks.md). Rejected: `net10.0` only now (strands users mid-migration); adding `net11.0` (STS, add when a feature needs it).
 - **Size:** M, 2 PRs. **Risk:** medium (dependency matrix). **Test:** full suite on both TFMs.
 - **Value:** everyone.
 

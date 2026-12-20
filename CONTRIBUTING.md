@@ -146,7 +146,7 @@ Types:
 2. In CHANGELOG.md, rename `## [Unreleased]` to the new version and date, and start a new empty `## [Unreleased]` section above it
 3. Create a release PR
 4. Tag the release after merging (e.g., `git tag v0.9.0-beta.2`)
-5. CI publishes NuGet packages to GitHub Packages automatically
+5. CI publishes NuGet packages to GitHub Packages automatically (nuget.org publishing is coming soon)
 
 ## Project Status and Planning
 
