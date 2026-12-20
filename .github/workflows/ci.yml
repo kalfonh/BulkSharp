@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 jobs:
-  build-test:
+  build-test-framework:
     name: build-test (${{ matrix.framework }})
     runs-on: ubuntu-latest
     strategy:
@@ -44,6 +44,16 @@ jobs:
 
       - name: Test
         run: dotnet test BulkSharp.sln -c Release --no-build -f ${{ matrix.framework }}
+
+  # The main branch ruleset requires a check named "build-test". This job reports one result
+  # for the whole framework matrix, so adding or removing a framework doesn't change the rule.
+  build-test:
+    if: always()
+    needs: build-test-framework
+    runs-on: ubuntu-latest
+    steps:
+      - name: All frameworks passed
+        run: test "${{ needs.build-test-framework.result }}" = "success"
 
   pack-and-validate:
     runs-on: ubuntu-latest
