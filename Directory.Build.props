@@ -33,7 +33,7 @@
   <PropertyGroup>
     <!-- Target frameworks shipped by every library package (src/*) and exercised by every test project.
          Package versions that must follow the target framework live in Directory.Build.targets. -->
-    <BulkSharpTargetFrameworks>net8.0;net10.0</BulkSharpTargetFrameworks>
+    <BulkSharpTargetFrameworks>net8.0;net9.0;net10.0</BulkSharpTargetFrameworks>
   </PropertyGroup>
 
   <PropertyGroup>

@@ -8,8 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- `net10.0` target for every package, alongside `net8.0`. On `net10.0` the packages depend on
-  the 10.0 releases of `Microsoft.Extensions.*` and EF Core; on `net8.0` they keep the 8.0 line
+- `net9.0` and `net10.0` targets for every package, alongside `net8.0`. Each target depends on
+  the matching major release of `Microsoft.Extensions.*` and EF Core
 - CI builds and tests each target framework in its own job
 
 ### Changed

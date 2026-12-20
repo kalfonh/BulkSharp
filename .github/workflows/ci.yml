@@ -19,15 +19,16 @@ jobs:
       fail-fast: false
       matrix:
         # Keep in sync with BulkSharpTargetFrameworks in Directory.Build.props.
-        framework: [net8.0, net10.0]
+        framework: [net8.0, net9.0, net10.0]
     steps:
       - uses: actions/checkout@v4
 
-      # SDK 10 builds every target (global.json); the 8.0 runtime runs the net8.0 tests.
+      # SDK 10 builds every target (global.json); the 8.0 and 9.0 runtimes run the older tests.
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: |
             8.0.x
+            9.0.x
             10.0.x
 
       - name: Restore (excluding Aspire AppHost)
