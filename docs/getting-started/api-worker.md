@@ -33,6 +33,8 @@ The Shared project contains everything both sides need: model types, operation i
 
 ### Packages
 
+> BulkSharp packages are on GitHub Packages for now (nuget.org support is coming soon). Add the feed first: see [Installation](installation.md).
+
 ```bash
 dotnet new classlib -n MyBulkApp.Shared
 cd MyBulkApp.Shared

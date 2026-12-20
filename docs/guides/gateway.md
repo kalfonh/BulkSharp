@@ -16,6 +16,8 @@ Each backend registers `AddBulkSharp()` with its own storage and scheduler. The 
 
 ### Install
 
+> BulkSharp packages are on GitHub Packages for now (nuget.org support is coming soon). Add the feed first: see [Installation](../getting-started/installation.md).
+
 ```bash
 dotnet add package BulkSharp.Gateway
 ```

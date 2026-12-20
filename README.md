@@ -12,9 +12,16 @@
 
 ## Quick Start
 
+BulkSharp packages are published to GitHub Packages; nuget.org support is coming soon. Add the feed once, using a GitHub [personal access token](https://github.com/settings/tokens) with the `read:packages` scope (GitHub Packages requires one even for public packages):
+
 ```bash
+dotnet nuget add source "https://nuget.pkg.github.com/kalfonh/index.json" \
+  --name bulksharp --username YOUR_GITHUB_USERNAME --password YOUR_TOKEN \
+  --store-password-in-clear-text
 dotnet add package BulkSharp
 ```
+
+See [Installation](docs/getting-started/installation.md) for a `nuget.config` setup that keeps the token out of source control.
 
 Define an operation and register it:
 

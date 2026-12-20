@@ -4,6 +4,8 @@ BulkSharp provides Amazon S3 file storage via the `BulkSharp.Files.S3` package.
 
 ## Installation
 
+> BulkSharp packages are on GitHub Packages for now (nuget.org support is coming soon). Add the feed first: see [Installation](../getting-started/installation.md).
+
 ```bash
 dotnet add package BulkSharp.Files.S3
 ```
