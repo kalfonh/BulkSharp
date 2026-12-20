@@ -1,13 +1,18 @@
 # BulkSharp roadmap
 
-> **Last updated:** 2026-12-20. **Status source of truth:** this file. Approved Now/Next items are mirrored as
-> GitHub issues labelled `roadmap` with the `R-` ID in the title; if an issue and this file disagree, this file wins.
+> **Last updated:** 2026-12-20. **Status source of truth:** this file. Now items, and Next items once approved, are
+> mirrored as GitHub issues labelled `roadmap` with the `R-` ID in the title; if an issue and this file disagree, this file wins.
 > **Why these items:** [docs/project/STATUS.md](docs/project/STATUS.md) (readiness scorecard) and
 > [docs/project/system-map.md](docs/project/system-map.md). Design choices: [docs/project/decisions/](docs/project/decisions/).
 
 **How to keep this file true:** a PR that starts, finishes or drops an item updates its status here in the same PR
 (and `STATUS.md` if a readiness rating changes). A dropped item gets an ADR. Statuses: `proposed`, `approved`,
 `in progress`, `done`, `dropped`.
+
+**Claiming an item (people and AI tools alike):** start only an item whose issue has no assignee and no linked open
+PR. Claim it by assigning yourself on the issue (or commenting `claiming` if you can't assign), then push a branch
+named `r-<nnn>-<short-name>` (for example `r-005-field-lengths`) and open a draft PR that references the issue right
+away, so the claim is visible before any real work. Release a claim by unassigning yourself and closing the draft PR.
 
 Four items were started by the owner on 2026-12-20, before the rest of this roadmap was reviewed: R-002 (README
 install path and FAQ only), R-007 (cancel and crash-recovery tests), R-009 and R-012. Their PRs will be linked
@@ -22,18 +27,18 @@ Ranked by value to a production adopter divided by effort. Sizes: **S** ≤ 1 da
 
 | Rank | ID | Title | Size | Moves | Breaking | Status | Issue / PRs |
 |---|---|---|---|---|---|---|---|
-| 1 | R-001 | Publish packages and symbols to nuget.org | S | Packaging, DX | No | proposed | — |
-| 2 | R-002 | Correct wrong and stale docs | S | DX, Project health | No | in progress (README install path and FAQ started 2026-12-20; other guides not yet) | PR pending |
-| 3 | R-003 | Patch vulnerable dependencies, pin versions, audit transitive packages | S | Security, Packaging | No | proposed | — |
-| 4 | R-004 | Repo and CI hygiene (root build, least-privilege CI, templates, Dependabot, changelog) | S | Project health, DX, Security | No | proposed | — |
-| 5 | R-005 | Align field lengths and truncate stored error messages | S | Correctness, Durability | No | proposed | — |
-| 6 | R-006 | Gateway: stop retrying non-idempotent requests, honour its resilience options | S | Security, Correctness | No | proposed | — |
-| 7 | R-007 | SQL Server and multi-instance integration tests in CI | M | Correctness, Durability | No | in progress (cancel and crash-recovery tests started 2026-12-20) | PR pending |
-| 8 | R-008 | Atomic operation claim and status-preserving updates | M | Correctness, Scalability | No | proposed | — |
-| 9 | R-009 | Supported schema lifecycle: EF migrations and SQL scripts, 0.1 → 0.2 → 0.3 upgrade | M | Data and schema | No | in progress (started 2026-12-20) | PR pending |
-| 10 | R-010 | Cross-process cancellation | S | Correctness | No | proposed | — |
-| 11 | R-011 | Remove silent caps in signal lookup, row filtering and retry recount | S | Scalability, Correctness | No | proposed | — |
-| 12 | R-012 | Target .NET 10 alongside .NET 8 | M | Packaging, Security | No | in progress (started 2026-12-20 as ".NET 9 and 10"; see ADR 0004 on .NET 9) | PR pending |
+| 1 | R-001 | Publish packages and symbols to nuget.org | S | Packaging, DX | No | proposed | [#6](https://github.com/kalfonh/BulkSharp/issues/6) |
+| 2 | R-002 | Correct wrong and stale docs | S | DX, Project health | No | in progress (README install path and FAQ started 2026-12-20; other guides not yet) | [#7](https://github.com/kalfonh/BulkSharp/issues/7), PR pending |
+| 3 | R-003 | Patch vulnerable dependencies, pin versions, audit transitive packages | S | Security, Packaging | No | proposed | [#8](https://github.com/kalfonh/BulkSharp/issues/8) |
+| 4 | R-004 | Repo and CI hygiene (root build, least-privilege CI, templates, Dependabot, changelog) | S | Project health, DX, Security | No | proposed | [#9](https://github.com/kalfonh/BulkSharp/issues/9) |
+| 5 | R-005 | Align field lengths and truncate stored error messages | S | Correctness, Durability | No | proposed | [#10](https://github.com/kalfonh/BulkSharp/issues/10) |
+| 6 | R-006 | Gateway: stop retrying non-idempotent requests, honour its resilience options | S | Security, Correctness | No | proposed | [#11](https://github.com/kalfonh/BulkSharp/issues/11) |
+| 7 | R-007 | SQL Server and multi-instance integration tests in CI | M | Correctness, Durability | No | in progress (cancel and crash-recovery tests started 2026-12-20) | [#12](https://github.com/kalfonh/BulkSharp/issues/12), PR pending |
+| 8 | R-008 | Atomic operation claim and status-preserving updates | M | Correctness, Scalability | No | proposed | [#13](https://github.com/kalfonh/BulkSharp/issues/13) |
+| 9 | R-009 | Supported schema lifecycle: EF migrations and SQL scripts, 0.1 → 0.2 → 0.3 upgrade | M | Data and schema | No | in progress (started 2026-12-20) | [#14](https://github.com/kalfonh/BulkSharp/issues/14), PR pending |
+| 10 | R-010 | Cross-process cancellation | S | Correctness | No | proposed | [#15](https://github.com/kalfonh/BulkSharp/issues/15) |
+| 11 | R-011 | Remove silent caps in signal lookup, row filtering and retry recount | S | Scalability, Correctness | No | proposed | [#16](https://github.com/kalfonh/BulkSharp/issues/16) |
+| 12 | R-012 | Target .NET 10 alongside .NET 8 | M | Packaging, Security | No | in progress (started 2026-12-20 as ".NET 9 and 10"; see ADR 0004 on .NET 9) | [#17](https://github.com/kalfonh/BulkSharp/issues/17), PR pending |
 
 ### Next (0.4.0: survives deploys and scales out)
 
