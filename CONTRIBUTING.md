@@ -26,9 +26,11 @@ dotnet restore
 dotnet build
 ```
 
-This builds every project in `BulkSharp.sln` on the .NET 8 SDK. The Aspire AppHost sample
-(`samples/BulkSharp.Sample.Production.AppHost`) targets `net9.0`, so the solution leaves it out of its
-build configuration. To run it, install a .NET 9 or later SDK and build or run that project directly:
+This builds every project in `BulkSharp.sln`, for every target framework (`net8.0`, `net9.0`, `net10.0`),
+on the .NET 10 SDK. Add `-f net10.0` to `dotnet test` to run one framework only. The Aspire AppHost sample
+(`samples/BulkSharp.Sample.Production.AppHost`) is left out of the solution's build configuration because its
+Aspire 13.1.2 packages have advisories that the SDK's NuGet audit rejects. To run it, build or run that project
+directly:
 
 ```bash
 dotnet run --project samples/BulkSharp.Sample.Production.AppHost
