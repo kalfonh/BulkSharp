@@ -3,7 +3,7 @@
 > **Last reviewed:** 2026-12-20 against `main` at `bf07966`.
 > **Evidence:** [system map](system-map.md) (Phase 1, code reading) and
 > [Phase 2 reproduction tests and measurements](evidence/2026-12-20-phase2-repro.md) (run against SQL Server 2022).
-> **Roadmap:** proposals that address these gaps will be in `ROADMAP.md` (Phase 3).
+> **Roadmap:** proposals that address these gaps are in [ROADMAP.md](../../ROADMAP.md).
 
 ## At a glance
 
@@ -35,7 +35,7 @@ Ratings: **Ready** / **Partly** / **Not ready**. "R1" etc. refer to the [Phase 2
 | API stability | **Partly** | OpenAPI with operation IDs; route conformance test; CHANGELOG marks breaking changes | No public API baseline (`PublicApiAnalyzers`); `CS1591` suppressed, so public members can ship undocumented; OpenAPI document is always `v1`; several dead public options (`HttpRetryCount`, circuit-breaker settings). | 2026-12-20 |
 | Packaging and distribution | **Not ready** | `ci.yml` publish job; nuget.org 404; system map §5 | Not on nuget.org, so `dotnet add package BulkSharp` fails; only target is an end-of-support runtime; floating versions (`3.*`, `8.*`, `1.*`) make builds non-reproducible; symbol packages built but not pushed. Good: SourceLink, package README and metadata on all 8 packages. | 2026-12-20 |
 | Developer experience | **Partly** | `README.md:16`; root build NETSDK1045; CI builds all samples | The quick start fails at step 1 (package not found); `dotnet build` at the root fails on the pinned SDK; several guides name APIs that do not exist (system map §6). Good: samples build in CI against packed packages; 29 guides and an API reference site. | 2026-12-20 |
-| Project health | **Partly** | `CONTRIBUTING.md`, `SECURITY.md`, `CHANGELOG.md`, `.github/` | Good: contributing guide, security policy with private reporting, Keep a Changelog. Gaps: `SECURITY.md` lists only 0.1.x as supported; no "Unreleased" changelog section; no issue or PR templates; no Dependabot; no support policy for runtimes; no roadmap yet. | 2026-12-20 |
+| Project health | **Partly** | `CONTRIBUTING.md`, `SECURITY.md`, `CHANGELOG.md`, `.github/` | Good: contributing guide, security policy with private reporting, Keep a Changelog. Gaps: `SECURITY.md` lists only 0.1.x as supported; no "Unreleased" changelog section; no issue or PR templates; no Dependabot; no support policy for runtimes (proposed in [ADR 0004](decisions/0004-target-frameworks.md)). | 2026-12-20 |
 
 ## Top five risks for a production adopter
 

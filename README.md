@@ -166,8 +166,8 @@ dotnet run --project samples/BulkSharp.Sample.Production.AppHost  # Aspire + EF 
 ## Project status
 
 BulkSharp is pre-1.0. Where it stands today, the readiness scorecard and known risks are in
-[docs/project/STATUS.md](docs/project/STATUS.md); how the system fits together is in the
-[system map](docs/project/system-map.md).
+[docs/project/STATUS.md](docs/project/STATUS.md); what is planned, in progress and why is in
+[ROADMAP.md](ROADMAP.md); how the system fits together is in the [system map](docs/project/system-map.md).
 
 ## License
 

@@ -143,6 +143,8 @@ Types:
 ## Project Status and Planning
 
 - [docs/project/STATUS.md](docs/project/STATUS.md): current readiness scorecard, risks and verdict. Update it in any PR that changes a rating.
+- [ROADMAP.md](ROADMAP.md): ranked proposals and release plan. A PR that implements a roadmap item names its `R-` ID and updates its status in the same PR.
+- [docs/project/decisions/](docs/project/decisions/): architecture decision records. Dropped roadmap items get one too.
 - [docs/project/system-map.md](docs/project/system-map.md): packages, runtime flow, durability and routes. Update it when the architecture changes.
 
 ## Questions?
