@@ -26,6 +26,14 @@ dotnet restore
 dotnet build
 ```
 
+This builds every project in `BulkSharp.sln` on the .NET 8 SDK. The Aspire AppHost sample
+(`samples/BulkSharp.Sample.Production.AppHost`) targets `net9.0`, so the solution leaves it out of its
+build configuration. To run it, install a .NET 9 or later SDK and build or run that project directly:
+
+```bash
+dotnet run --project samples/BulkSharp.Sample.Production.AppHost
+```
+
 ### Running Tests
 
 ```bash
@@ -93,8 +101,8 @@ tests/
 1. **Keep PRs focused**: One feature or bug fix per PR
 2. **Write clear commit messages**: Use conventional commit format
 3. **Add tests**: All new functionality should have corresponding tests
-4. **Update documentation**: Update relevant documentation for your changes
-5. **Follow the template**: Use the provided PR template
+4. **Update documentation**: Update relevant documentation for your changes, and add an entry under `## [Unreleased]` in CHANGELOG.md for anything a user would notice
+5. **Follow the template**: Use the provided PR template (`.github/pull_request_template.md`)
 
 ## Commit Message Format
 
@@ -135,7 +143,7 @@ Types:
 ## Release Process
 
 1. Update `Version` in `Directory.Build.props`
-2. Update CHANGELOG.md
+2. In CHANGELOG.md, rename `## [Unreleased]` to the new version and date, and start a new empty `## [Unreleased]` section above it
 3. Create a release PR
 4. Tag the release after merging (e.g., `git tag v0.9.0-beta.2`)
 5. CI publishes NuGet packages to GitHub Packages automatically (nuget.org publishing is coming soon)

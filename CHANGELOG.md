@@ -17,10 +17,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - SQL scripts in the package's `sql/` folder: an idempotent full schema script and
   `upgrade-0.1.0-to-0.2.0.sql`
 - Database Setup guide section on upgrading from 0.1.0 to 0.2.0
+- Issue templates for bug reports and feature requests, a pull request template with
+  roadmap and STATUS fields, and Dependabot version updates for NuGet packages and GitHub
+  Actions (R-004)
 
 ### Changed
 - The Production sample applies migrations at startup instead of dropping and recreating its
   database
+- `dotnet build` and `dotnet test` at the repository root now work on the .NET 8 SDK. The
+  solution leaves the Aspire AppHost sample, which targets `net9.0`, out of its build
+  configuration; build or run that project directly with a newer SDK (R-004)
+- CI restores, builds and tests `BulkSharp.sln` instead of a hand-kept project list, and
+  grants `packages: write` only to the tag-only publish job; pull request builds get read-only
+  repository access (R-004)
 
 ## [0.2.0] - 2026-08-09
 
