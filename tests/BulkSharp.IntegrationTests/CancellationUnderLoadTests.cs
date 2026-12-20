@@ -105,7 +105,9 @@ public class CancellationUnderLoadTests
     {
         await using var host = await TestHost.StartAsync(maxRowConcurrency: 2, workerCount: 1);
 
-        var blocker = await host.CreateAsync(CancelLoadOperation.Name, rows: 40);
+        // The blocker is cancelled below, so its size only has to outlast the wait for Running,
+        // even on a loaded CI runner where the 20 ms poll can stall for seconds.
+        var blocker = await host.CreateAsync(CancelLoadOperation.Name, rows: 400);
         var queued = await host.CreateAsync(CancelLoadOperation.Name, rows: 40);
 
         await host.WaitUntilAsync(blocker, op => op.Status == BulkOperationStatus.Running);
@@ -128,10 +130,11 @@ public class CancellationUnderLoadTests
 
         var ids = new List<Guid>();
         for (var i = 0; i < 16; i++)
-            ids.Add(await host.CreateAsync(CancelLoadOperation.Name, rows: 30));
+            ids.Add(await host.CreateAsync(CancelLoadOperation.Name, rows: 120));
 
         // Cancel every other operation at whatever stage it happens to be in (Pending or Running),
-        // but avoid the Validating window, which is covered separately.
+        // but avoid the Validating window, which is covered separately. Each operation runs for
+        // about 3 s, so none can finish between the status check and the cancel on a loaded runner.
         var cancelled = new List<Guid>();
         for (var i = 0; i < ids.Count; i += 2)
         {
