@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+- `dotnet build` and `dotnet test` at the repository root now work on the .NET 8 SDK. The
+  solution leaves the Aspire AppHost sample, which targets `net9.0`, out of its build
+  configuration; build or run that project directly with a newer SDK (R-004)
+- CI restores, builds and tests `BulkSharp.sln` instead of a hand-kept project list, and
+  grants `packages: write` only to the tag-only publish job; pull request builds get read-only
+  repository access (R-004)
+
+### Added
+- Issue templates for bug reports and feature requests, a pull request template with
+  roadmap and STATUS fields, and Dependabot version updates for NuGet packages and GitHub
+  Actions (R-004)
+
 ## [0.2.0] - 2026-08-09
 
 Makes BulkSharp frontend-agnostic: an HTTP API product with an optional Blazor UI, rather

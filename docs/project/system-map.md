@@ -181,7 +181,7 @@ Gateway resilience: each backend `HttpClient` gets `AddStandardResilienceHandler
 
 | Step | Result |
 |---|---|
-| `dotnet build BulkSharp.sln` | **Fails** with NETSDK1045: `samples/BulkSharp.Sample.Production.AppHost` targets `net9.0` (Aspire 13.1.2) while `global.json` pins 8.0.100 |
+| `dotnet build BulkSharp.sln` | **Failed** with NETSDK1045: `samples/BulkSharp.Sample.Production.AppHost` targets `net9.0` (Aspire 13.1.2) while `global.json` pins 8.0.100. Fixed by R-004: the solution leaves the AppHost out of its build configuration, and the root build and test pass on SDK 8.0.134 |
 | CI's per-project restore + build (Release) | Succeeds, 0 errors, 2m50s; 15 warnings in each of `Sample.Gateway` and `Sample.Production`: floating `OpenTelemetry.* 1.*` now resolves 1.22.0, which pulls `Microsoft.Extensions.* 11.0.0` (unsupported on net8.0) |
 | Tests, 3 consecutive runs | 446 passed, 0 failed, 0 skipped, every run (~40 s wall clock) |
 
@@ -203,7 +203,7 @@ No test touches a real SQL Server: EF tests use the EF Core InMemory provider (`
 - Every project: `Microsoft.Build.Tasks.Git` 8.0.0 (Moderate, GHSA-23fw-v26w-5fgq) via SourceLink. Build-time only (`PrivateAssets="All"`), not shipped to consumers.
 - The build does not fail on these: .NET 8 NuGet audit checks direct references only by default, and `NU1900` is explicitly not an error (`Directory.Build.props`).
 
-**CI** (`.github/workflows/ci.yml`): .NET 8.0.x on `ubuntu-latest`; restore and build each project explicitly (AppHost excluded); run 7 test projects; `pack-and-validate` packs 8 packages and builds 3 samples against the packed packages; on `v*` tags, `publish` pushes `*.nupkg` to **GitHub Packages** (`https://nuget.pkg.github.com/kalfonh/index.json`) only. `*.snupkg` symbol packages are built but not pushed. `permissions: packages: write` is granted workflow-wide, including to pull-request builds.
+**CI** (`.github/workflows/ci.yml`): .NET 8.0.x on `ubuntu-latest`; restore, build and test `BulkSharp.sln` (the AppHost is outside the solution's build configuration, R-004); workflow permissions are `contents: read`, with `packages: write` only on the tag-only `publish` job; `pack-and-validate` packs 8 packages and builds 3 samples against the packed packages; on `v*` tags, `publish` pushes `*.nupkg` to **GitHub Packages** (`https://nuget.pkg.github.com/kalfonh/index.json`) only. `*.snupkg` symbol packages are built but not pushed. `permissions: packages: write` is granted workflow-wide, including to pull-request builds.
 
 **Docs** (`.github/workflows/docs.yml`): DocFX build on every push to `main`, deployed to GitHub Pages.
 
