@@ -167,7 +167,7 @@ Evidence links: "STATUS" = [scorecard](docs/project/STATUS.md#scorecard), "Rn" =
 - **Value:** production operators, DBAs.
 
 #### R-010 Cross-process cancellation
-- **Problem:** cancel from the API process is ignored by the worker, which finished all 100 rows (R3). Moves Correctness.
+- **Problem:** cancel from the API process is ignored by the worker, which finished all 100 rows (R3). Also reported by the R-007 test work (2026-12-20, tests not yet merged): cancel is ignored while an operation is `Validating`, and cancelling a parallel operation marks in-flight and never-started rows `Failed` instead of leaving them unprocessed. Moves Correctness.
 - **Evidence:** R3; `BulkOperationService.cs:147-156`; `ChannelsScheduler.cs:79-100`.
 - **Scope:** `BulkSharp.Processing` row strategies. Not breaking.
 - **Approach:** the worker re-reads operation status at each flush (already a DB round-trip) and cancels its own token when it sees `Cancelled`. Rejected: a pub/sub channel (new dependency).
@@ -191,7 +191,7 @@ Evidence links: "STATUS" = [scorecard](docs/project/STATUS.md#scorecard), "Rn" =
 - **Value:** everyone.
 
 #### R-013 Instance-aware leases and recovery
-- **Problem:** a starting instance fails peers' running operations; ops stuck in `Validating` are never recovered; "stuck" is judged from `StartedAt`, not liveness; recovery marks ops `Failed` instead of resuming. Moves Durability, Scalability.
+- **Problem:** recovery pages through results while marking them `Failed`, so it skips every other page (reported by the R-007 test work for scheduler stuck-op recovery and both passes of signal/orphan recovery; tests not yet merged); a starting instance fails peers' running operations; ops stuck in `Validating` are never recovered; "stuck" is judged from `StartedAt`, not liveness; recovery marks ops `Failed` instead of resuming. Moves Durability, Scalability.
 - **Evidence:** R5; `OrphanedStepRecoveryService.cs:21, 72-115`; `ChannelsScheduler.cs:279-332`.
 - **Scope:** `BulkOperation` (+ `OwnerInstanceId`, `LeaseExpiresAt`), migration (R-009), scheduler, recovery service. Schema change (additive). Behaviour change: recovery re-queues instead of failing.
 - **Approach:** the claiming instance holds a lease renewed on each flush; recovery only touches operations whose lease expired, including `Validating`, and returns them to `Pending` with a resume point (R-014). Builds on [ADR 0002](docs/project/decisions/0002-claim-operations-with-conditional-updates.md). Rejected: keeping a hard-coded age threshold.
