@@ -8,6 +8,8 @@ This guide walks through creating a console application that processes a CSV fil
 
 ## 1. Create the project
 
+> BulkSharp packages are on GitHub Packages for now (nuget.org support is coming soon). Add the feed first: see [Installation](installation.md).
+
 ```bash
 dotnet new console -n MyBulkApp
 cd MyBulkApp

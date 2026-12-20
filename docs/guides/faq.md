@@ -4,19 +4,42 @@
 
 ### Can I pause or cancel a running operation?
 
-Not directly. BulkSharp processes operations to completion once started. To stop processing, shut down the host. The operation will remain in `Processing` status and can be detected as stale on restart.
+You can cancel, but not pause. Cancel a `Pending` or `Running` operation with the REST API:
 
-Cancellation support is planned for a future release.
+```http
+POST /api/bulks/{id}/cancel
+```
+
+or from code:
+
+```csharp
+await bulkOperationService.CancelBulkOperationAsync(operationId);
+```
+
+The operation is marked `Cancelled`. If it has not started yet, the scheduler skips it. If it is running in the same process, the scheduler cancels its token and processing stops; rows already processed stay processed. Cancelling an operation in any other state does nothing.
+
+Cancellation is signalled in-process only. When the API and the Worker run as separate processes, the request marks the operation `Cancelled` in the database, but a Worker that is already processing it is not interrupted.
 
 ### Can I re-process failed rows?
 
-Not automatically. You can query failed rows via the error repository, fix the source data, and submit a new operation. Each operation is immutable once created.
+Yes, for operations marked retryable that track row data (`IsRetryable = true, TrackRowData = true`) and finished as `CompletedWithErrors`. Retry every failed row, or only some of them:
 
-### What happens if the process crashes mid-operation?
+```http
+POST /api/bulks/{id}/retry
+POST /api/bulks/{id}/retry/rows      { "rowNumbers": [3, 17] }
+GET  /api/bulks/{id}/retry/eligibility
+GET  /api/bulks/{id}/retry/history
+```
 
-The operation remains in `Running` status. Any errors flushed before the crash are persisted. Unflushed errors (within the current `FlushBatchSize` batch) are lost.
+From code, use `IBulkOperationService.RetryFailedRowsAsync`, `RetryRowAsync` and `CanRetryAsync`. Successful rows are not processed again, and the file is not re-read. Rows that failed validation cannot be retried; fix the source data and submit a new operation for those. See the [Retry Guide](retry.md) for the full rules, including per-step opt-out with `AllowOperationRetry`.
 
-To recover automatically, set `StuckOperationTimeout` on the `ChannelsScheduler`:
+### What happens if the host shuts down or crashes mid-operation?
+
+On a graceful shutdown, the scheduler waits up to `ShutdownTimeout` for running operations to finish. Operations still running after that are cancelled and end in `Cancelled`.
+
+On a crash, the operation stays in `Running` status. Any errors flushed before the crash are persisted. Unflushed errors (within the current `FlushBatchSize` batch) are lost.
+
+To recover crashed operations automatically, set `StuckOperationTimeout` on the `ChannelsScheduler`:
 
 ```csharp
 s.UseChannels(opts =>
@@ -25,11 +48,11 @@ s.UseChannels(opts =>
 });
 ```
 
-On startup and each poll cycle, operations stuck in `Running` beyond the timeout are marked `Failed`. You can then resubmit them or investigate the errors.
+On startup and each poll cycle, operations stuck in `Running` beyond the timeout are marked `Failed`. They are not re-run automatically; investigate the errors and submit a new operation.
 
 ### Does BulkSharp support transactions?
 
-No. Each row is processed independently. If row 50 fails, rows 1-49 are already processed. Use step-based operations with idempotent steps if you need retry capability.
+No. Each row is processed independently. If row 50 fails, rows 1-49 are already processed. Use step-based operations with idempotent steps, and [operation retry](retry.md) to re-run failed rows.
 
 ## File Handling
 
