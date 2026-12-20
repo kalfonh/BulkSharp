@@ -30,7 +30,7 @@ Ranked by value to a production adopter divided by effort. Sizes: **S** ≤ 1 da
 |---|---|---|---|---|---|---|---|
 | 1 | R-001 | Publish packages and symbols to nuget.org | S | Packaging, DX | No | proposed | [#6](https://github.com/kalfonh/BulkSharp/issues/6) |
 | 2 | R-002 | Correct wrong and stale docs | S | DX, Project health | No | in progress (README install path and FAQ started 2026-12-20; other guides not yet) | [#7](https://github.com/kalfonh/BulkSharp/issues/7), PR pending |
-| 3 | R-003 | Patch vulnerable dependencies, pin versions, audit transitive packages | S | Security, Packaging | No | proposed | [#8](https://github.com/kalfonh/BulkSharp/issues/8) |
+| 3 | R-003 | Patch vulnerable dependencies, pin versions, audit transitive packages | S | Security, Packaging | No | in progress | [#8](https://github.com/kalfonh/BulkSharp/issues/8) |
 | 4 | R-004 | Repo and CI hygiene (root build, least-privilege CI, templates, Dependabot, changelog) | S | Project health, DX, Security | No | proposed | [#9](https://github.com/kalfonh/BulkSharp/issues/9) |
 | 5 | R-005 | Align field lengths and truncate stored error messages | S | Correctness, Durability | No | proposed | [#10](https://github.com/kalfonh/BulkSharp/issues/10) |
 | 6 | R-006 | Gateway: stop retrying non-idempotent requests, honour its resilience options | S | Security, Correctness | No | proposed | [#11](https://github.com/kalfonh/BulkSharp/issues/11) |
