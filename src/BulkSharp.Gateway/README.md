@@ -6,7 +6,7 @@ API gateway for routing and aggregating across multiple BulkSharp backend servic
 
 - Dynamic operation routing based on service registry
 - Fan-out queries across all backends with aggregation
-- HTTP resilience (retry, circuit breaker, timeout) via Microsoft.Extensions.Http.Resilience
+- HTTP resilience (retry, circuit breaker, timeout) via Microsoft.Extensions.Http.Resilience, set from `ConfigureResilience`; only safe methods (GET, HEAD, OPTIONS, TRACE) are retried, so a create is never sent twice
 - Periodic registry refresh from backend discovery endpoints
 - Dashboard integration for unified monitoring
 

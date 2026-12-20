@@ -1,0 +1,27 @@
+name: Feature request
+description: Suggest a change or new capability.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Planned work lives in [ROADMAP.md](https://github.com/kalfonh/BulkSharp/blob/main/ROADMAP.md).
+        If your idea is already an `R-` item there, comment on its `roadmap` issue instead.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What you are trying to do and what stops you today.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed change
+      description: The API or behaviour you'd like. Say whether it would break existing users.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you considered

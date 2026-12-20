@@ -20,6 +20,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - SQL scripts in the package's `sql/` folder: an idempotent full schema script and
   `upgrade-0.1.0-to-0.2.0.sql`
 - Database Setup guide section on upgrading from 0.1.0 to 0.2.0
+- Issue templates for bug reports and feature requests, a pull request template with
+  roadmap and STATUS fields, and Dependabot version updates for NuGet packages and GitHub
+  Actions (R-004)
 
 ### Changed
 - Building the repository requires the .NET 10 SDK (`global.json`)
@@ -29,6 +32,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   NuGet audit reports
 - The Production sample applies migrations at startup instead of dropping and recreating its
   database
+- `dotnet build` and `dotnet test` at the repository root now work on the .NET 8 SDK. The
+  solution leaves the Aspire AppHost sample, which targets `net9.0`, out of its build
+  configuration; build or run that project directly with a newer SDK (R-004)
+- CI restores, builds and tests `BulkSharp.sln` instead of a hand-kept project list, and
+  grants `packages: write` only to the tag-only publish job; pull request builds get read-only
+  repository access (R-004)
+- Gateway: out-of-range resilience options throw `ArgumentOutOfRangeException` from
+  `AddBulkSharpGateway`: `HttpTimeout` outside 10 ms to 12 hours (including
+  `Timeout.InfiniteTimeSpan`), negative `HttpRetryCount`, `CircuitBreakerFailureThreshold`
+  below 2, `CircuitBreakerBreakDuration` outside 0.5 s to 1 day. These values were ignored
+  before (R-006)
+
+### Fixed
+- Gateway: write requests (`POST`, `PUT`, `PATCH`, `DELETE`) to a backend are no longer
+  retried. Before, one `POST /api/bulks` could reach a backend three times after transient
+  failures and create duplicate operations. Safe methods are still retried (R-006)
+- Gateway: `HttpRetryCount`, `CircuitBreakerFailureThreshold` and
+  `CircuitBreakerBreakDuration` now take effect; they were ignored and library defaults
+  applied. `HttpRetryCount = 0` turns retries off (R-006)
+- Gateway: `HttpTimeout` now sets the resilience pipeline's attempt and total timeouts.
+  Before, a fixed 10-second attempt timeout cut off slower backend calls, such as large
+  uploads, whatever `HttpTimeout` said (R-006)
+- Gateway: a resilience handler added to every `HttpClient` with `ConfigureHttpClientDefaults`
+  (Aspire service defaults do this) is removed from the gateway's backend clients, which
+  would otherwise still retry writes with library defaults. Other default handlers stay (R-006)
 
 ## [0.2.0] - 2026-08-09
 
