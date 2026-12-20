@@ -95,7 +95,7 @@ public string GetSignalKey(Row row, Metadata meta) => "approval";
 public string GetSignalKey(Row row, Metadata meta) => row.RowId!;
 ```
 
-When multiple rows share the same user key, signaling via the REST API completes the first waiting row (FIFO). See [Signal Service](signal-service.md) for details.
+When multiple rows share the same user key, signaling via the REST API completes the waiting row with the lowest row number. The endpoint finds it with an indexed lookup on the stored signal key, so it reaches every waiting row however large the file. The key must match exactly, including case: signaling `order` does not complete a row that waits on `order:5`. See [Signal Service](signal-service.md) for details.
 
 ## Orphaned Step Recovery
 
