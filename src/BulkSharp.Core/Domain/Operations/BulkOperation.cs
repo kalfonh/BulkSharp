@@ -1,3 +1,4 @@
+using BulkSharp.Core.Constants;
 using BulkSharp.Core.Domain.Events;
 
 namespace BulkSharp.Core.Domain.Operations;
@@ -37,7 +38,18 @@ public sealed class BulkOperation
     public int SuccessfulRows { get => _successfulRows; set => _successfulRows = value; }
     public int FailedRows { get => _failedRows; set => _failedRows = value; }
     public int RetryCount { get; set; }
-    public string? ErrorMessage { get; set; }
+    private string? _errorMessage;
+
+    /// <summary>
+    /// Why the operation failed. Values longer than <see cref="BulkSharpLimits.ErrorMessageMaxLength"/>
+    /// are truncated so the final status write cannot fail on the column length.
+    /// </summary>
+    public string? ErrorMessage
+    {
+        get => _errorMessage;
+        set => _errorMessage = BulkSharpLimits.TruncateOrNull(value, BulkSharpLimits.ErrorMessageMaxLength);
+    }
+
     public long FileSize { get; set; }
     public int ErrorCount => FailedRows;
 
@@ -94,7 +106,10 @@ public sealed class BulkOperation
         CompletedAt = DateTime.UtcNow;
     }
 
-    /// <summary>Transitions the operation to Failed state. Returns early if already in a terminal state.</summary>
+    /// <summary>
+    /// Transitions the operation to Failed state. Returns early if already in a terminal state.
+    /// The message is truncated to <see cref="BulkSharpLimits.ErrorMessageMaxLength"/>.
+    /// </summary>
     public void MarkFailed(string errorMessage)
     {
         if (Status is BulkOperationStatus.Completed or BulkOperationStatus.CompletedWithErrors

@@ -4,6 +4,9 @@ namespace BulkSharp.Core.Domain.Queries;
 
 public sealed class BulkRowRecordQuery
 {
+    /// <summary>The largest page size a query returns; larger values are clamped to it.</summary>
+    public const int MaxPageSize = 1000;
+
     public required Guid OperationId { get; init; }
 
     public int? RowNumber { get; set; }
@@ -22,6 +25,12 @@ public sealed class BulkRowRecordQuery
 
     public int? MinRetryAttempt { get; set; }
 
+    /// <summary>
+    /// Only records whose <see cref="BulkRowRecord.SignalKey"/> starts with this text. Database providers may compare
+    /// without regard to case, so callers that need an exact match should check the returned keys.
+    /// </summary>
+    public string? SignalKeyPrefix { get; set; }
+
     private int _page = 1;
     public int Page
     {
@@ -33,7 +42,7 @@ public sealed class BulkRowRecordQuery
     public int PageSize
     {
         get => _pageSize;
-        set => _pageSize = Math.Clamp(value, 1, 1000);
+        set => _pageSize = Math.Clamp(value, 1, MaxPageSize);
     }
 
     public string SortBy { get; set; } = "RowNumber";

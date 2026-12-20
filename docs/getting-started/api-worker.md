@@ -33,6 +33,8 @@ The Shared project contains everything both sides need: model types, operation i
 
 ### Packages
 
+> BulkSharp packages are on GitHub Packages for now (nuget.org support is coming soon). Add the feed first: see [Installation](installation.md).
+
 ```bash
 dotnet new classlib -n MyBulkApp.Shared
 cd MyBulkApp.Shared
@@ -423,20 +425,14 @@ flowchart LR
 
 ### Database setup
 
-BulkSharp manages its own schema via EF Core. Run migrations or let the application create the schema on first use:
-
-```bash
-# From the API or Worker project directory
-dotnet ef database update --project ../MyBulkApp.Shared
-```
-
-Or use `EnsureCreated` in development by adding this to either `Program.cs`:
+BulkSharp ships EF Core migrations for its schema. Apply them from one of the two processes, typically the API, before both start serving:
 
 ```csharp
-using var scope = app.Services.CreateScope();
-var db = scope.ServiceProvider.GetRequiredService<BulkSharpDbContext>();
-await db.Database.EnsureCreatedAsync();
+var app = builder.Build();
+await app.Services.MigrateBulkSharpDatabaseAsync();
 ```
+
+Run it from one process only, or from a separate deployment step, because two processes migrating at once can collide. Teams that apply SQL themselves can use the scripts shipped with the package instead. See [Database Setup](../guides/database-setup.md).
 
 ### Start both processes
 

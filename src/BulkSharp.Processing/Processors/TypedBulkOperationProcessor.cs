@@ -351,31 +351,13 @@ internal sealed class TypedBulkOperationProcessor<T, TMetadata, TRow>(
 
         await rowRecordFlushService.FlushAsync(cancellationToken).ConfigureAwait(false);
 
-        // Recalculate counters from actual row record states
-        var allRows = new List<BulkRowRecord>();
-        page = 1;
-        while (true)
-        {
-            var result = await rowRecordRepository.QueryAsync(new BulkRowRecordQuery
-            {
-                OperationId = operation.Id,
-                Page = page,
-                PageSize = 1000
-            }, cancellationToken).ConfigureAwait(false);
-            allRows.AddRange(result.Items);
-            if (!result.HasNextPage) break;
-            page++;
-        }
+        // Recalculate counters from each row's latest step state, aggregated in the store
+        var latestStepStates = await rowRecordRepository.CountRowsByLatestStepStateAsync(operation.Id, cancellationToken)
+            .ConfigureAwait(false);
 
-        // For each row, take the highest StepIndex record (latest step = current state)
-        var latestPerRow = allRows
-            .Where(r => r.StepIndex >= 0)
-            .GroupBy(r => r.RowNumber)
-            .Select(g => g.OrderByDescending(r => r.StepIndex).First())
-            .ToList();
-
-        var successCount = latestPerRow.Count(r => r.State == RowRecordState.Completed);
-        var failCount = latestPerRow.Count(r => r.State is RowRecordState.Failed or RowRecordState.TimedOut);
+        var successCount = latestStepStates.GetValueOrDefault(RowRecordState.Completed);
+        var failCount = latestStepStates.GetValueOrDefault(RowRecordState.Failed)
+            + latestStepStates.GetValueOrDefault(RowRecordState.TimedOut);
         operation.RecalculateCounters(successCount, failCount, operation.TotalRows);
     }
 

@@ -3,6 +3,7 @@ using BulkSharp.Core.Domain.Discovery;
 using BulkSharp.Core.Domain.Queries;
 using BulkSharp.Core.Domain.Retry;
 using BulkSharp.Processing.Services;
+using BulkSharp.Processing.Storage.InMemory;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 
@@ -259,4 +260,75 @@ public class RetryEligibilityTests
         result.IsEligible.Should().BeTrue();
         result.Reason.Should().BeNull();
     }
+
+    [Fact]
+    public async Task CanRetry_FirstThousandErrorsAreValidationFailures_StillFindsStepFailure()
+    {
+        var (service, rowRepo, operation, _) = CreateServiceWithInMemoryRows();
+        var records = Enumerable.Range(1, 1_000).Select(row => FailedRecord(operation.Id, row, stepIndex: -1, BulkErrorType.Validation)).ToList();
+        records.Add(FailedRecord(operation.Id, 1_001, stepIndex: 0, BulkErrorType.Processing));
+        await rowRepo.CreateBatchAsync(records);
+
+        var result = await service.CanRetryAsync(operation.Id);
+
+        result.IsEligible.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task RetryFailedRows_SubmitsEveryFailedRowBeyondFirstThousand()
+    {
+        var (service, rowRepo, operation, schedulerMock) = CreateServiceWithInMemoryRows();
+        var records = Enumerable.Range(1, 2_500).Select(row => FailedRecord(operation.Id, row, stepIndex: 0, BulkErrorType.Processing)).ToList();
+        await rowRepo.CreateBatchAsync(records);
+
+        var submission = await service.RetryFailedRowsAsync(operation.Id, new RetryRequest());
+
+        submission.RowsSubmitted.Should().Be(2_500);
+        var reset = await rowRepo.QueryAsync(new BulkRowRecordQuery
+        {
+            OperationId = operation.Id,
+            State = RowRecordState.Pending,
+            MinRetryAttempt = 1,
+            PageSize = 1
+        });
+        reset.TotalCount.Should().Be(2_500);
+        schedulerMock.Verify(s => s.ScheduleBulkOperationAsync(operation.Id, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    private static (BulkRetryService Service, InMemoryBulkRowRecordRepository RowRepo, BulkOperation Operation, Mock<IBulkScheduler> Scheduler)
+        CreateServiceWithInMemoryRows()
+    {
+        var operation = CreateCompletedWithErrorsOperation();
+        var operationRepoMock = new Mock<IBulkOperationRepository>();
+        operationRepoMock
+            .Setup(r => r.GetByIdAsync(operation.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(operation);
+        var discoveryMock = new Mock<IBulkOperationDiscovery>();
+        discoveryMock.Setup(d => d.GetOperation("test-op")).Returns(CreateRetryableOpInfo());
+        var schedulerMock = new Mock<IBulkScheduler>();
+        var rowRepo = new InMemoryBulkRowRecordRepository();
+
+        var service = new BulkRetryService(
+            operationRepoMock.Object,
+            rowRepo,
+            new Mock<IBulkRowRetryHistoryRepository>().Object,
+            discoveryMock.Object,
+            schedulerMock.Object,
+            Options.Create(new BulkSharpOptions()),
+            NullLogger<BulkRetryService>.Instance);
+
+        return (service, rowRepo, operation, schedulerMock);
+    }
+
+    private static BulkRowRecord FailedRecord(Guid operationId, int rowNumber, int stepIndex, BulkErrorType errorType) => new()
+    {
+        BulkOperationId = operationId,
+        RowNumber = rowNumber,
+        StepIndex = stepIndex,
+        StepName = stepIndex < 0 ? "validation" : "process",
+        State = RowRecordState.Failed,
+        ErrorType = errorType,
+        ErrorMessage = "boom",
+        RowData = "{}"
+    };
 }

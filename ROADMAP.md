@@ -31,15 +31,15 @@ Ranked by value to a production adopter divided by effort. Sizes: **S** ≤ 1 da
 | 1 | R-001 | Publish packages and symbols to nuget.org | S | Packaging, DX | No | proposed | [#6](https://github.com/kalfonh/BulkSharp/issues/6) |
 | 2 | R-002 | Correct wrong and stale docs | S | DX, Project health | No | in progress (README install path and FAQ started 2026-12-20; other guides not yet) | [#7](https://github.com/kalfonh/BulkSharp/issues/7), PR pending |
 | 3 | R-003 | Patch vulnerable dependencies, pin versions, audit transitive packages | S | Security, Packaging | No | proposed | [#8](https://github.com/kalfonh/BulkSharp/issues/8) |
-| 4 | R-004 | Repo and CI hygiene (root build, least-privilege CI, templates, Dependabot, changelog) | S | Project health, DX, Security | No | proposed | [#9](https://github.com/kalfonh/BulkSharp/issues/9) |
-| 5 | R-005 | Align field lengths and truncate stored error messages | S | Correctness, Durability | No | proposed | [#10](https://github.com/kalfonh/BulkSharp/issues/10) |
-| 6 | R-006 | Gateway: stop retrying non-idempotent requests, honour its resilience options | S | Security, Correctness | No | proposed | [#11](https://github.com/kalfonh/BulkSharp/issues/11) |
+| 4 | R-004 | Repo and CI hygiene (root build, least-privilege CI, templates, Dependabot, changelog) | S | Project health, DX, Security | No | done (root build, least-privilege CI, templates, Dependabot; patching Aspire and building the AppHost in CI follow R-003 and R-012) | [#9](https://github.com/kalfonh/BulkSharp/issues/9), [#31](https://github.com/kalfonh/BulkSharp/pull/31) |
+| 5 | R-005 | Align field lengths and truncate stored error messages | S | Correctness, Durability | No | done | [#10](https://github.com/kalfonh/BulkSharp/issues/10), [#23](https://github.com/kalfonh/BulkSharp/pull/23) |
+| 6 | R-006 | Gateway: stop retrying non-idempotent requests, honour its resilience options | S | Security, Correctness | No | done | [#11](https://github.com/kalfonh/BulkSharp/issues/11), [#34](https://github.com/kalfonh/BulkSharp/pull/34) |
 | 7 | R-007 | SQL Server and multi-instance integration tests in CI | M | Correctness, Durability | No | in progress (cancel and crash-recovery tests started 2026-12-20) | [#12](https://github.com/kalfonh/BulkSharp/issues/12), PR pending |
 | 8 | R-008 | Atomic operation claim and status-preserving updates | M | Correctness, Scalability | No | in progress (claimed 2026-12-20) | [#13](https://github.com/kalfonh/BulkSharp/issues/13), [#30](https://github.com/kalfonh/BulkSharp/pull/30) |
 | 9 | R-009 | Supported schema lifecycle: EF migrations and SQL scripts, 0.1 → 0.2 → 0.3 upgrade | M | Data and schema | No | in progress (started 2026-12-20) | [#14](https://github.com/kalfonh/BulkSharp/issues/14), PR pending |
 | 10 | R-010 | Cross-process cancellation | S | Correctness | No | in progress (claimed 2026-12-20) | [#15](https://github.com/kalfonh/BulkSharp/issues/15), [#33](https://github.com/kalfonh/BulkSharp/pull/33) |
-| 11 | R-011 | Remove silent caps in signal lookup, row filtering and retry recount | S | Scalability, Correctness | No | proposed | [#16](https://github.com/kalfonh/BulkSharp/issues/16) |
-| 12 | R-012 | Target .NET 10 alongside .NET 8 | M | Packaging, Security | No | in progress (started 2026-12-20 as ".NET 9 and 10"; see ADR 0004 on .NET 9) | [#17](https://github.com/kalfonh/BulkSharp/issues/17), PR pending |
+| 11 | R-011 | Remove silent caps in signal lookup, row filtering and retry recount | S | Scalability, Correctness | No | done | [#16](https://github.com/kalfonh/BulkSharp/issues/16), [#24](https://github.com/kalfonh/BulkSharp/pull/24) |
+| 12 | R-012 | Target .NET 9 and .NET 10 alongside .NET 8 | M | Packaging, Security | No | in progress (owner chose net8.0 + net9.0 + net10.0; see ADR 0004) | [#17](https://github.com/kalfonh/BulkSharp/issues/17), PR pending |
 
 ### Next (0.4.0: survives deploys and scales out)
 
@@ -124,9 +124,9 @@ Evidence links: "STATUS" = [scorecard](docs/project/STATUS.md#scorecard), "Rn" =
 - **Value:** production operators, security reviewers.
 
 #### R-004 Repo and CI hygiene
-- **Problem:** root `dotnet build` fails (AppHost needs .NET 9, itself out of support); CI grants `packages: write` to PR builds; no issue/PR templates, Dependabot, or "Unreleased" changelog section. Moves Project health, DX, Security.
+- **Problem:** root `dotnet build` fails (AppHost needs .NET 9, itself out of support; on SDK 10 the build then fails on NuGet audit because the AppHost's `Aspire.Hosting.AppHost` 13.1.2 is High, GHSA-f7vh-h5g3-7jrh, and `Aspire.Dashboard.Sdk` 13.1.2 is Critical, GHSA-4g86-54fm-h9h8, reported by the R-012 work; CI never builds the AppHost, so this is invisible); CI grants `packages: write` to PR builds; no issue/PR templates, Dependabot, or "Unreleased" changelog section. Moves Project health, DX, Security.
 - **Evidence:** S§5; `.github/` contains only `workflows/`.
-- **Scope:** `global.json`, AppHost csproj (to net10.0 or a solution filter), `ci.yml` permissions per job, `.github/ISSUE_TEMPLATE`, `.github/pull_request_template.md` (with "Roadmap item / STATUS impact" fields), `.github/dependabot.yml`, `CHANGELOG.md`. Not breaking.
+- **Scope:** `global.json`, AppHost csproj (upgrade Aspire to a patched version, move to net10.0, and build it in CI), `ci.yml` permissions per job, `.github/ISSUE_TEMPLATE`, `.github/pull_request_template.md` (with "Roadmap item / STATUS impact" fields), `.github/dependabot.yml`, `CHANGELOG.md`. Not breaking.
 - **Size:** S, 2 PRs. **Risk:** low. **Test:** CI green; `dotnet build BulkSharp.sln` succeeds on the pinned SDK.
 - **Value:** contributors.
 
@@ -184,15 +184,17 @@ Evidence links: "STATUS" = [scorecard](docs/project/STATUS.md#scorecard), "Rn" =
 - **Problem:** signals search only the first 1000 waiting rows; row filtering caps at 10 000 matches; retry recount loads every row record into memory. Moves Scalability, Correctness.
 - **Evidence:** `WebApplicationExtensions.cs:305, 407, 445`; `TypedBulkOperationProcessor.cs:345-370`.
 - **Scope:** `BulkSharp.Api`, `IBulkRowRecordRepository` (aggregate query), EF/in-memory repositories. Additive. Not breaking.
+- **Added to scope (owner, 2026-12-20):** retry submission and the eligibility check read only the first 1000 error records (`BulkRetryService.cs`), so "retry all" retried at most 1000 failed records. Fixed in the same PR.
 - **Approach:** look up signals by the indexed `SignalKey`; page filters in SQL; recount with a grouped aggregate query.
 - **Size:** S, 1–2 PRs. **Risk:** low. **Test:** 1 500 waiting rows, signal the last; 20 000-row filter; retry recount on 100k rows with bounded memory.
 - **Value:** large-file users.
 
-#### R-012 Target .NET 10 alongside .NET 8
+#### R-012 Target .NET 9 and .NET 10 alongside .NET 8
 - **Problem:** `net8.0` is the only target and left support on 2026-11-10. Moves Packaging, Security.
 - **Evidence:** STATUS "At a glance"; every `src/*/*.csproj`.
 - **Scope:** all `src` projects (`TargetFrameworks`), tests run on both, CI SDK matrix, `global.json`, dependency versions per TFM. Not breaking.
-- **Approach:** multi-target `net8.0;net10.0` in 0.3 so current users can move at their pace; drop `net8.0` in the first release after 1.0 or by 0.5, whichever is first. See [ADR 0004](docs/project/decisions/0004-target-frameworks.md). Rejected: `net10.0` only now (strands users mid-migration); adding `net11.0` (STS, add when a feature needs it).
+- **Owner decision (2026-12-20):** target `net8.0;net9.0;net10.0`; pin SDK 10. Under SDK 10 the net8.0 build resolves EF Core 8.0.34, which clears the High SqlClient and Caching.Memory advisories (reported by the R-012 work).
+- **Original approach:** multi-target `net8.0;net10.0` in 0.3 so current users can move at their pace; drop `net8.0` in the first release after 1.0 or by 0.5, whichever is first. See [ADR 0004](docs/project/decisions/0004-target-frameworks.md). Rejected: `net10.0` only now (strands users mid-migration); adding `net11.0` (STS, add when a feature needs it).
 - **Size:** M, 2 PRs. **Risk:** medium (dependency matrix). **Test:** full suite on both TFMs.
 - **Value:** everyone.
 

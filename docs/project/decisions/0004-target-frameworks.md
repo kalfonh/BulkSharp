@@ -1,6 +1,6 @@
 # 0004. Target frameworks and runtime support policy
 
-- **Status:** Proposed
+- **Status:** Accepted, amended by the owner (2026-12-20)
 - **Date:** 2026-12-20
 - **Roadmap:** R-012, R-020
 
@@ -11,7 +11,14 @@ All packages target `net8.0` only. Per the .NET release index
 both reached end of support on 2026-11-10; .NET 10 (LTS) and .NET 11 (STS) are supported until 2028-11-14.
 Adopters on .NET 8 still exist and need time to move.
 
-## Decision
+## Owner decision (2026-12-20)
+
+The owner chose to target **`net8.0;net9.0;net10.0`** in 0.3.0, knowingly including two runtimes that are past end
+of support, so that adopters on either can upgrade BulkSharp without first moving runtime. The drop rule below still
+applies: `net8.0` and `net9.0` leave in 0.5.0 or the first release after 1.0, whichever is first. The original
+proposal follows for the record.
+
+## Proposed decision (superseded where it differs from the owner decision)
 
 - 0.3.0 multi-targets `net8.0;net10.0`. `net8.0` stays only as a migration window and is dropped in 0.5.0 or
   the first release after 1.0, whichever comes first.
