@@ -57,4 +57,25 @@ public class BulkSharpOptionsValidationTests
 
         act.Should().NotThrow();
     }
+
+    [Fact]
+    public void Validate_ServiceNameLongerThanSourceColumn_Throws()
+    {
+        var options = new BulkSharpOptions { ServiceName = new string('s', BulkSharpLimits.SourceMaxLength + 1) };
+
+        var act = () => options.Validate();
+
+        act.Should().Throw<ArgumentOutOfRangeException>()
+            .WithParameterName(nameof(BulkSharpOptions.ServiceName));
+    }
+
+    [Fact]
+    public void Validate_ServiceNameAtSourceColumnLength_DoesNotThrow()
+    {
+        var options = new BulkSharpOptions { ServiceName = new string('s', BulkSharpLimits.SourceMaxLength) };
+
+        var act = () => options.Validate();
+
+        act.Should().NotThrow();
+    }
 }
