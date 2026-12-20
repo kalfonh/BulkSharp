@@ -193,4 +193,110 @@ public class InMemoryBulkRowRecordRepositoryTests
         result.TotalCount.Should().Be(2);
         result.Items.Should().BeEquivalentTo(new[] { 1, 2 });
     }
+
+    [Fact]
+    public async Task SignalKeyPrefix_MatchesOrdinalPrefixOnly()
+    {
+        var a = BulkRowRecord.CreateStep(_operationId, 1, null, "approve", 0);
+        a.SignalKey = $"{_operationId}:Key:1";
+        var b = BulkRowRecord.CreateStep(_operationId, 2, null, "approve", 0);
+        b.SignalKey = $"{_operationId}:key:2";
+        var none = BulkRowRecord.CreateStep(_operationId, 3, null, "approve", 0);
+        await _repo.CreateBatchAsync(new[] { a, b, none });
+
+        var result = await _repo.QueryAsync(new BulkRowRecordQuery { OperationId = _operationId, SignalKeyPrefix = $"{_operationId}:key:" });
+
+        result.Items.Select(r => r.RowNumber).Should().Equal(2);
+    }
+
+    [Fact]
+    public async Task QueryDistinctRowNumbers_WithFilter_CountsRowsNotRecords()
+    {
+        // Row 1 fails two steps, row 2 fails one, row 3 completes
+        await _repo.CreateBatchAsync(new[]
+        {
+            Step(1, 0, RowRecordState.Failed), Step(1, 1, RowRecordState.Failed),
+            Step(2, 0, RowRecordState.Failed),
+            Step(3, 0, RowRecordState.Completed)
+        });
+
+        var result = await _repo.QueryDistinctRowNumbersAsync(new BulkRowRecordQuery
+        {
+            OperationId = _operationId,
+            State = RowRecordState.Failed,
+            Page = 2,
+            PageSize = 1
+        });
+
+        result.TotalCount.Should().Be(2);
+        result.Items.Should().Equal(2);
+    }
+
+    [Fact]
+    public async Task CountRowsByLatestStepState_On100kRows_CountsEachRowOnce()
+    {
+        var records = new List<BulkRowRecord>(200_000);
+        for (var row = 1; row <= 100_000; row++)
+        {
+            records.Add(Step(row, 0, RowRecordState.Completed));
+            records.Add(Step(row, 1, row % 10 == 0 ? RowRecordState.Failed : RowRecordState.Completed));
+        }
+        await _repo.CreateBatchAsync(records);
+
+        var counts = await _repo.CountRowsByLatestStepStateAsync(_operationId);
+
+        counts[RowRecordState.Completed].Should().Be(90_000);
+        counts[RowRecordState.Failed].Should().Be(10_000);
+        counts.Should().HaveCount(2);
+    }
+
+    [Fact]
+    public async Task DefaultInterfaceMethods_MatchInMemoryOverrides()
+    {
+        // A provider that only implements the original members gets the new queries through QueryAsync.
+        IBulkRowRecordRepository minimal = new QueryOnlyRepository(_repo);
+        var records = new List<BulkRowRecord>();
+        for (var row = 1; row <= 2_500; row++)
+        {
+            records.Add(BulkRowRecord.CreateValidation(_operationId, row));
+            records.Add(Step(row, 0, RowRecordState.Completed));
+            records.Add(Step(row, 1, row % 4 == 0 ? RowRecordState.TimedOut : RowRecordState.Completed));
+        }
+        await _repo.CreateBatchAsync(records);
+
+        var filter = new BulkRowRecordQuery { OperationId = _operationId, State = RowRecordState.TimedOut, Page = 3, PageSize = 50 };
+        var expectedRows = await _repo.QueryDistinctRowNumbersAsync(filter);
+        var actualRows = await minimal.QueryDistinctRowNumbersAsync(filter);
+        actualRows.Should().BeEquivalentTo(expectedRows);
+        actualRows.TotalCount.Should().Be(625);
+
+        var expectedCounts = await _repo.CountRowsByLatestStepStateAsync(_operationId);
+        var actualCounts = await minimal.CountRowsByLatestStepStateAsync(_operationId);
+        actualCounts.Should().BeEquivalentTo(expectedCounts);
+        actualCounts[RowRecordState.TimedOut].Should().Be(625);
+    }
+
+    private BulkRowRecord Step(int rowNumber, int stepIndex, RowRecordState state) => new()
+    {
+        BulkOperationId = _operationId,
+        RowNumber = rowNumber,
+        StepIndex = stepIndex,
+        StepName = $"step{stepIndex}",
+        State = state
+    };
+
+    /// <summary>Implements only the members that existed before the default interface methods were added.</summary>
+    private sealed class QueryOnlyRepository(IBulkRowRecordRepository inner) : IBulkRowRecordRepository
+    {
+        public Task CreateBatchAsync(IEnumerable<BulkRowRecord> records, CancellationToken ct = default) => inner.CreateBatchAsync(records, ct);
+        public Task UpdateBatchAsync(IEnumerable<BulkRowRecord> records, CancellationToken ct = default) => inner.UpdateBatchAsync(records, ct);
+        public Task CreateAsync(BulkRowRecord record, CancellationToken ct = default) => inner.CreateAsync(record, ct);
+        public Task UpdateAsync(BulkRowRecord record, CancellationToken ct = default) => inner.UpdateAsync(record, ct);
+        public Task<BulkRowRecord?> GetBySignalKeyAsync(string signalKey, CancellationToken ct = default) => inner.GetBySignalKeyAsync(signalKey, ct);
+        public Task<BulkRowRecord?> GetByOperationRowStepAsync(Guid operationId, int rowNumber, int stepIndex, CancellationToken ct = default) =>
+            inner.GetByOperationRowStepAsync(operationId, rowNumber, stepIndex, ct);
+        public Task<PagedResult<BulkRowRecord>> QueryAsync(BulkRowRecordQuery query, CancellationToken ct = default) => inner.QueryAsync(query, ct);
+        public Task<PagedResult<int>> QueryDistinctRowNumbersAsync(Guid operationId, int page, int pageSize, CancellationToken ct = default) =>
+            inner.QueryDistinctRowNumbersAsync(operationId, page, pageSize, ct);
+    }
 }

@@ -1,3 +1,5 @@
+using BulkSharp.Core.Constants;
+
 namespace BulkSharp.Core.Configuration;
 
 /// <summary>
@@ -80,5 +82,11 @@ public sealed class BulkSharpOptions
                 nameof(MaxRowConcurrency),
                 MaxRowConcurrency,
                 "MaxRowConcurrency must be greater than zero.");
+
+        if (ServiceName?.Length > BulkSharpLimits.SourceMaxLength)
+            throw new ArgumentOutOfRangeException(
+                nameof(ServiceName),
+                ServiceName,
+                $"ServiceName must not exceed {BulkSharpLimits.SourceMaxLength} characters.");
     }
 }

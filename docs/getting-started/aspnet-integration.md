@@ -4,6 +4,8 @@ This guide shows how to add BulkSharp with the Blazor dashboard to an ASP.NET Co
 
 ## 1. Install packages
 
+> BulkSharp packages are on GitHub Packages for now (nuget.org support is coming soon). Add the feed first: see [Installation](installation.md).
+
 ```bash
 dotnet add package BulkSharp
 dotnet add package BulkSharp.Dashboard
@@ -93,7 +95,14 @@ curl -X POST http://localhost:5000/api/bulks/validate \
 
 ## 5. SQL Server setup
 
-When using `AddBulkSharpSqlServer`, BulkSharp manages its own `BulkSharpDbContext`. You can use EF Core migrations or let BulkSharp create the schema at startup.
+When using `AddBulkSharpSqlServer`, BulkSharp manages its own `BulkSharpDbContext` and ships its migrations. Apply them at startup or in a deployment step:
+
+```csharp
+var app = builder.Build();
+await app.Services.MigrateBulkSharpDatabaseAsync();
+```
+
+See [Database Setup](../guides/database-setup.md) for SQL scripts and for upgrading from 0.1.0.
 
 For a custom DbContext that extends `BulkSharpDbContext`:
 

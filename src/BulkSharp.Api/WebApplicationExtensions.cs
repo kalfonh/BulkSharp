@@ -1,10 +1,12 @@
 using System.ComponentModel.DataAnnotations;
+using System.Globalization;
 using System.Reflection;
 using System.Text.Json;
 using BulkSharp.Core.Abstractions.Events;
 using BulkSharp.Core.Attributes;
 using BulkSharp.Core.Abstractions.Storage;
 using BulkSharp.Core.Configuration;
+using BulkSharp.Core.Constants;
 using BulkSharp.Core.Domain.Export;
 using BulkSharp.Core.Domain.Notifications;
 using BulkSharp.Core.Domain.Operations;
@@ -292,33 +294,18 @@ public static class WebApplicationExtensions
             if (!string.IsNullOrEmpty(state) && Enum.TryParse<RowRecordState>(state, true, out var s))
                 parsedState = s;
 
-            // Apply filters if provided
-            IReadOnlyList<int>? filteredRowNumbers = null;
-            if (parsedState.HasValue || !string.IsNullOrEmpty(stepName) || !string.IsNullOrEmpty(rowId))
-            {
-                var filterQuery = new BulkRowRecordQuery
+            // Page the row numbers in the store: through every row, or through the rows with a record matching the filters
+            var hasFilters = parsedState.HasValue || !string.IsNullOrEmpty(stepName) || !string.IsNullOrEmpty(rowId);
+            var rowNumbersPage = hasFilters
+                ? await repo.QueryDistinctRowNumbersAsync(new BulkRowRecordQuery
                 {
                     OperationId = id,
                     State = parsedState,
                     StepName = stepName,
                     RowId = rowId,
-                    PageSize = 10000
-                };
-                var filtered = await repo.QueryAsync(filterQuery, cancellationToken);
-                filteredRowNumbers = filtered.Items.Select(r => r.RowNumber).Distinct().ToList();
-
-                if (filteredRowNumbers.Count == 0)
-                    return Results.Ok(new PagedResult<RowProgressDto> { Page = page, PageSize = pageSize });
-            }
-
-            var rowNumbersPage = filteredRowNumbers != null
-                ? new PagedResult<int>
-                {
-                    Items = filteredRowNumbers.OrderBy(n => n).Skip((page - 1) * pageSize).Take(pageSize).ToList(),
-                    TotalCount = filteredRowNumbers.Count,
                     Page = page,
                     PageSize = pageSize
-                }
+                }, cancellationToken)
                 : await repo.QueryDistinctRowNumbersAsync(id, page, pageSize, cancellationToken);
 
             if (rowNumbersPage.Items.Count == 0)
@@ -329,16 +316,14 @@ public static class WebApplicationExtensions
                     PageSize = rowNumbersPage.PageSize
                 });
 
-            // Fetch all records for these rows (all step indexes including -1)
-            var recordResult = await repo.QueryAsync(new BulkRowRecordQuery
+            // Fetch all records for these rows (all step indexes including -1), page by page
+            var rowRecords = await QueryAllRecordsAsync(repo, new BulkRowRecordQuery
             {
                 OperationId = id,
-                RowNumbers = rowNumbersPage.Items,
-                Page = 1,
-                PageSize = Math.Min(rowNumbersPage.Items.Count * 50, 5000)
+                RowNumbers = rowNumbersPage.Items
             }, cancellationToken);
 
-            var rows = recordResult.Items
+            var rows = rowRecords
                 .GroupBy(r => r.RowNumber)
                 .Select(g =>
                 {
@@ -399,16 +384,7 @@ public static class WebApplicationExtensions
             [FromServices] IBulkStepSignalService signalService,
             CancellationToken cancellationToken) =>
         {
-            var scopedKeyPrefix = $"{id}:{key}:";
-            var waitingRecords = await recordRepo.QueryAsync(new BulkRowRecordQuery
-            {
-                OperationId = id,
-                State = RowRecordState.WaitingForCompletion,
-                PageSize = 1000
-            }, cancellationToken);
-
-            var record = waitingRecords.Items
-                .FirstOrDefault(r => r.SignalKey != null && r.SignalKey.StartsWith(scopedKeyPrefix, StringComparison.Ordinal));
+            var record = await FindWaitingSignalRecordAsync(recordRepo, id, key, cancellationToken);
 
             if (record == null)
                 return Results.NotFound(new { error = $"No waiting step found for signal key '{key}'" });
@@ -437,22 +413,13 @@ public static class WebApplicationExtensions
             [FromServices] IBulkStepSignalService signalService,
             CancellationToken cancellationToken) =>
         {
-            var scopedKeyPrefix = $"{id}:{key}:";
-            var waitingRecords = await recordRepo.QueryAsync(new BulkRowRecordQuery
-            {
-                OperationId = id,
-                State = RowRecordState.WaitingForCompletion,
-                PageSize = 1000
-            }, cancellationToken);
-
-            var record = waitingRecords.Items
-                .FirstOrDefault(r => r.SignalKey != null && r.SignalKey.StartsWith(scopedKeyPrefix, StringComparison.Ordinal));
+            var record = await FindWaitingSignalRecordAsync(recordRepo, id, key, cancellationToken);
 
             if (record == null)
                 return Results.NotFound(new { error = $"No waiting step found for signal key '{key}'" });
 
-            var errorMessage = request.ErrorMessage?.Length > 2000
-                ? request.ErrorMessage[..2000]
+            var errorMessage = request.ErrorMessage?.Length > BulkSharpLimits.ErrorMessageMaxLength
+                ? request.ErrorMessage[..BulkSharpLimits.ErrorMessageMaxLength]
                 : request.ErrorMessage ?? string.Empty;
 
             // Try in-process signal first (same-process scenario)
@@ -556,11 +523,15 @@ public static class WebApplicationExtensions
             if (string.IsNullOrWhiteSpace(createdBy))
                 return Results.BadRequest("Created by is required");
 
-            if (operationName.Length > 200)
-                return Results.BadRequest("Operation name must not exceed 200 characters");
+            // Limits match the storage columns, so a request that passes here cannot fail on write.
+            if (operationName.Length > BulkSharpLimits.OperationNameMaxLength)
+                return Results.BadRequest($"Operation name must not exceed {BulkSharpLimits.OperationNameMaxLength} characters");
 
-            if (createdBy.Length > 200)
-                return Results.BadRequest("Created by must not exceed 200 characters");
+            if (createdBy.Length > BulkSharpLimits.CreatedByMaxLength)
+                return Results.BadRequest($"Created by must not exceed {BulkSharpLimits.CreatedByMaxLength} characters");
+
+            if (file.FileName.Length > BulkSharpLimits.FileNameMaxLength)
+                return Results.BadRequest($"File name must not exceed {BulkSharpLimits.FileNameMaxLength} characters");
 
             if (metadataJson.Length > 1_048_576)
                 return Results.BadRequest("Metadata JSON must not exceed 1 MB");
@@ -766,6 +737,56 @@ public static class WebApplicationExtensions
     internal record SignalFailureRequest(string ErrorMessage);
 
     internal record RetryRowsRequest(IReadOnlyList<int> RowNumbers);
+
+    /// <summary>
+    /// Finds the waiting row record for an external signal. Stored keys have the form
+    /// <c>{operationId}:{key}:{rowNumber}</c>, so the lookup is a prefix search on the indexed SignalKey column,
+    /// checked here for an exact, case-sensitive match on the key.
+    /// </summary>
+    private static async Task<BulkRowRecord?> FindWaitingSignalRecordAsync(
+        IBulkRowRecordRepository repo, Guid operationId, string key, CancellationToken cancellationToken)
+    {
+        var scopedKeyPrefix = $"{operationId}:{key}:";
+        var query = new BulkRowRecordQuery
+        {
+            OperationId = operationId,
+            State = RowRecordState.WaitingForCompletion,
+            SignalKeyPrefix = scopedKeyPrefix,
+            PageSize = BulkRowRecordQuery.MaxPageSize
+        };
+
+        while (true)
+        {
+            var result = await repo.QueryAsync(query, cancellationToken);
+            var match = result.Items.FirstOrDefault(r => IsSignalKeyFor(r.SignalKey, scopedKeyPrefix));
+            if (match != null)
+                return match;
+            if (!result.HasNextPage || result.Items.Count == 0)
+                return null;
+            query.Page++;
+        }
+    }
+
+    private static bool IsSignalKeyFor(string? signalKey, string scopedKeyPrefix) =>
+        signalKey != null
+        && signalKey.StartsWith(scopedKeyPrefix, StringComparison.Ordinal)
+        && int.TryParse(signalKey.AsSpan(scopedKeyPrefix.Length), NumberStyles.None, CultureInfo.InvariantCulture, out _);
+
+    private static async Task<List<BulkRowRecord>> QueryAllRecordsAsync(
+        IBulkRowRecordRepository repo, BulkRowRecordQuery query, CancellationToken cancellationToken)
+    {
+        query.Page = 1;
+        query.PageSize = BulkRowRecordQuery.MaxPageSize;
+        var records = new List<BulkRowRecord>();
+        while (true)
+        {
+            var result = await repo.QueryAsync(query, cancellationToken);
+            records.AddRange(result.Items);
+            if (!result.HasNextPage || result.Items.Count == 0)
+                return records;
+            query.Page++;
+        }
+    }
 
     private static string GetFriendlyTypeName(Type type)
     {
