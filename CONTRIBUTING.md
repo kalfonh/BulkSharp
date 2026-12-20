@@ -144,7 +144,7 @@ Types:
 
 - [docs/project/STATUS.md](docs/project/STATUS.md): current readiness scorecard, risks and verdict. Update it in any PR that changes a rating.
 - [ROADMAP.md](ROADMAP.md): ranked proposals and release plan. A PR that implements a roadmap item names its `R-` ID and updates its status in the same PR.
-- Picking up a roadmap item: take only one whose `roadmap` issue has no assignee and no linked open PR. Assign yourself (or comment `claiming`), push a branch named `r-<nnn>-<short-name>` and open a draft PR referencing the issue straight away. Unassign yourself to release it. The same rule applies to AI coding tools.
+- Picking up a roadmap item: take only one whose `roadmap` issue has neither the `in progress` label nor a linked open PR. Add `in progress`, comment `Claimed by <your name or tool>`, push a branch named `r-<nnn>-<short-name>` and open a draft PR referencing the issue straight away. To release it, remove the label and comment. AI tools follow the same rule; they all work as the owner's account, so the assignee doesn't show who has an item.
 - [docs/project/decisions/](docs/project/decisions/): architecture decision records. Dropped roadmap items get one too.
 - [docs/project/system-map.md](docs/project/system-map.md): packages, runtime flow, durability and routes. Update it when the architecture changes.
 
