@@ -36,14 +36,7 @@ internal sealed class BulkRetryService(
         if (maxAttempts > 0 && operation.RetryCount >= maxAttempts)
             return RetryEligibility.Ineligible($"Maximum retry attempts ({maxAttempts}) reached");
 
-        var failedRows = await rowRecordRepository.QueryAsync(new BulkRowRecordQuery
-        {
-            OperationId = operationId,
-            ErrorsOnly = true,
-            PageSize = 1000
-        }, cancellationToken).ConfigureAwait(false);
-
-        var hasRetryableRows = failedRows.Items.Any(r => r.StepIndex >= 0);
+        var hasRetryableRows = await HasFailedStepRecordAsync(operationId, cancellationToken).ConfigureAwait(false);
         if (!hasRetryableRows)
             return RetryEligibility.Ineligible("No retryable failed rows found (validation failures cannot be retried)");
 
@@ -59,17 +52,7 @@ internal sealed class BulkRetryService(
         var operation = (await operationRepository.GetByIdAsync(operationId, cancellationToken).ConfigureAwait(false))!;
         var opInfo = operationDiscovery.GetOperation(operation.OperationName)!;
 
-        var query = new BulkRowRecordQuery
-        {
-            OperationId = operationId,
-            ErrorsOnly = true,
-            RowNumbers = request.RowNumbers,
-            PageSize = 1000
-        };
-
-        var failedResult = await rowRecordRepository.QueryAsync(query, cancellationToken).ConfigureAwait(false);
-
-        var retryableRows = failedResult.Items.Where(r => r.StepIndex >= 0).ToList();
+        var retryableRows = await LoadFailedStepRecordsAsync(operationId, request.RowNumbers, cancellationToken).ConfigureAwait(false);
 
         var submitted = new List<BulkRowRecord>();
         var skippedReasons = new List<string>();
@@ -132,6 +115,50 @@ internal sealed class BulkRetryService(
             RowsSkipped = skippedReasons.Count,
             SkippedReasons = skippedReasons.Count > 0 ? skippedReasons : null
         };
+    }
+
+    /// <summary>Whether any failed execution-step record exists, reading error records page by page until one is found.</summary>
+    private async Task<bool> HasFailedStepRecordAsync(Guid operationId, CancellationToken cancellationToken)
+    {
+        var query = new BulkRowRecordQuery
+        {
+            OperationId = operationId,
+            ErrorsOnly = true,
+            PageSize = BulkRowRecordQuery.MaxPageSize
+        };
+
+        while (true)
+        {
+            var page = await rowRecordRepository.QueryAsync(query, cancellationToken).ConfigureAwait(false);
+            if (page.Items.Any(r => r.StepIndex >= 0))
+                return true;
+            if (page.Items.Count == 0 || query.Page * query.PageSize >= page.TotalCount)
+                return false;
+            query.Page++;
+        }
+    }
+
+    /// <summary>Loads every failed execution-step record (not only the first page), optionally limited to some rows.</summary>
+    private async Task<List<BulkRowRecord>> LoadFailedStepRecordsAsync(
+        Guid operationId, IReadOnlyList<int>? rowNumbers, CancellationToken cancellationToken)
+    {
+        var query = new BulkRowRecordQuery
+        {
+            OperationId = operationId,
+            ErrorsOnly = true,
+            RowNumbers = rowNumbers,
+            PageSize = BulkRowRecordQuery.MaxPageSize
+        };
+
+        var records = new List<BulkRowRecord>();
+        while (true)
+        {
+            var page = await rowRecordRepository.QueryAsync(query, cancellationToken).ConfigureAwait(false);
+            records.AddRange(page.Items.Where(r => r.StepIndex >= 0));
+            if (page.Items.Count == 0 || query.Page * query.PageSize >= page.TotalCount)
+                return records;
+            query.Page++;
+        }
     }
 
     public Task<RetrySubmission> RetryRowAsync(Guid operationId, int rowNumber, CancellationToken cancellationToken = default)

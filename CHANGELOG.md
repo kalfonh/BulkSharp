@@ -23,6 +23,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Issue templates for bug reports and feature requests, a pull request template with
   roadmap and STATUS fields, and Dependabot version updates for NuGet packages and GitHub
   Actions (R-004)
+- `BulkSharpLimits` (`BulkSharp.Core.Constants`): the maximum length of every persisted text
+  field. The Entity Framework model, the HTTP API and the operation service all read it
+  (R-005)
+- EF Core migrations for the built-in `BulkSharpDbContext`: `InitialCreate` (the 0.1.0
+  schema) and `AddOperationEvents` (the 0.2.0 `BulkOperationEvents` table and
+  `BulkOperations.NotificationOptionsJson` column)
+- `MigrateBulkSharpDatabaseAsync()` on `IServiceProvider` and `BulkSharpDbContext`, which
+  applies pending migrations and adopts databases created by `EnsureCreated`, so a 0.1.0
+  database is upgraded in place
+- SQL scripts in the package's `sql/` folder: an idempotent full schema script and
+  `upgrade-0.1.0-to-0.2.0.sql`
+- Database Setup guide section on upgrading from 0.1.0 to 0.2.0
+- Issue templates for bug reports and feature requests, a pull request template with
+  roadmap and STATUS fields, and Dependabot version updates for NuGet packages and GitHub
+  Actions (R-004)
+- `BulkRowRecordQuery.SignalKeyPrefix` and `BulkRowRecordQuery.MaxPageSize`
+- `IBulkRowRecordRepository.QueryDistinctRowNumbersAsync(BulkRowRecordQuery)` to page the rows that match a filter,
+  and `IBulkRowRecordRepository.CountRowsByLatestStepStateAsync(Guid)` to count rows by their latest step state. Both
+  have default implementations, so existing custom repositories keep compiling; the in-memory and Entity Framework
+  repositories override them, and the EF versions run in SQL
 
 ### Changed
 - Building the repository requires the .NET 10 SDK (`global.json`)
@@ -43,6 +63,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `Timeout.InfiniteTimeSpan`), negative `HttpRetryCount`, `CircuitBreakerFailureThreshold`
   below 2, `CircuitBreakerBreakDuration` outside 0.5 s to 1 day. These values were ignored
   before (R-006)
+- `IBulkOperationService.CreateBulkOperationAsync` throws `ArgumentException` when the
+  operation name, `createdBy` or file name is longer than its column, before anything is
+  written. With SQL Server these values already failed; with in-memory storage they used to be
+  accepted
+- `BulkSharpOptions.ServiceName` longer than 200 characters (the `Source` column) now fails
+  options validation at startup
+- The Production sample applies migrations at startup instead of dropping and recreating its
+  database
+- `dotnet build` and `dotnet test` at the repository root now work on the .NET 8 SDK. The
+  solution leaves the Aspire AppHost sample, which targets `net9.0`, out of its build
+  configuration; build or run that project directly with a newer SDK (R-004)
+- CI restores, builds and tests `BulkSharp.sln` instead of a hand-kept project list, and
+  grants `packages: write` only to the tag-only publish job; pull request builds get read-only
+  repository access (R-004)
 
 ### Fixed
 - Gateway: write requests (`POST`, `PUT`, `PATCH`, `DELETE`) to a backend are no longer
@@ -57,6 +91,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Gateway: a resilience handler added to every `HttpClient` with `ConfigureHttpClientDefaults`
   (Aspire service defaults do this) is removed from the gateway's backend clients, which
   would otherwise still retry writes with library defaults. Other default handlers stay (R-006)
+- `POST /api/bulks` accepted 200-character `operationName` and `createdBy` values for
+  100-character columns, so the request passed validation and then failed in SQL Server with
+  a 500. It now returns 400 above 100 characters, and also rejects file names longer than the
+  200-character `FileName` column (R-005, #10)
+- A failure with a message longer than 2000 characters made the final status write fail and
+  left the operation stuck in `Validating` or `Running`. Error messages on operations and row
+  records, and event feed messages, are now truncated to their column length and end with `…`
+  (R-005, #10)
+- Signal endpoints (`POST /api/bulks/{id}/signal/{key}` and `.../fail`) found the waiting row only among the first
+  1000 waiting rows of an operation and returned 404 for later rows. They now look the row up by its indexed signal
+  key, and the key must match exactly: signalling `a` no longer completes a row waiting on `a:5`
+- `GET /api/bulks/{id}/rows` with a `state`, `stepName` or `rowId` filter stopped at 1000 matching records, so later
+  rows were missing and `totalCount` was too low. The filtered rows are now paged in the store
+- `GET /api/bulks/{id}/rows` dropped steps when a page of rows held more than 1000 records (for example 200 rows with
+  five or more steps each)
+- Retry recounted successful and failed rows by loading every row record of the operation into memory; it now uses
+  a grouped aggregate query
+- Retrying all failed rows (`POST /api/bulks/{id}/retry`, `IBulkRetryService.RetryFailedRowsAsync`) read only the
+  first 1000 error records, so at most 1000 failed records were retried. Every failed row is now submitted. The
+  eligibility check (`CanRetryAsync`) had the same limit and could report "no retryable failed rows" when the first
+  1000 errors were validation failures
 
 ## [0.2.0] - 2026-08-09
 
