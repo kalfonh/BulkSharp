@@ -120,9 +120,21 @@ builder.Services.AddBulkSharpGateway(gw => gw
     }));
 ```
 
+| Option | Default | Meaning |
+|---|---|---|
+| `HttpTimeout` | 30 s | Limit for one backend call, retries included; also the limit for each attempt. Between 10 ms and 12 hours. Raise it if uploads through the gateway take longer |
+| `HttpRetryCount` | 2 | Extra attempts for a safe request after a transient failure (5xx, 408, 429, connection error, timeout). `0` turns retries off |
+| `CircuitBreakerFailureThreshold` | 5 | The breaker opens when at least this many attempts to one backend failed, with none succeeding, within the sampling window (30 s, or twice `HttpTimeout` if longer). At least 2 |
+| `CircuitBreakerBreakDuration` | 15 s | How long the breaker stays open before letting a trial request through. Between 0.5 s and 1 day |
+| `RegistryRefreshInterval` | 5 min | How often the operation registry is refreshed from every backend |
+| `FanOutTimeoutPerBackend` | 10 s | How long a fan-out waits for each backend before leaving it out of the result |
+
+Out-of-range values throw `ArgumentOutOfRangeException` from `AddBulkSharpGateway`, so a bad setting fails at startup.
+
 ## Resilience
 
-- Each backend gets its own named `HttpClient` with retry + circuit breaker
+- Each backend gets its own named `HttpClient` with retry, circuit breaker and timeouts, all set from `ConfigureResilience`
+- Only safe methods (`GET`, `HEAD`, `OPTIONS`, `TRACE`) are retried. Creates, validations, cancels, signals and retries are sent once, because the backend may already have acted on a request that then failed; resending `POST /api/bulks` could create the operation twice. A failed write returns the backend's error to the caller, who decides whether to try again
 - One backend down never takes down the gateway
 - Fan-out endpoints skip failed backends and return partial results
 - `CancellationToken` from the HTTP request context is forwarded to all backend calls

@@ -33,7 +33,7 @@ Ranked by value to a production adopter divided by effort. Sizes: **S** ≤ 1 da
 | 3 | R-003 | Patch vulnerable dependencies, pin versions, audit transitive packages | S | Security, Packaging | No | proposed | [#8](https://github.com/kalfonh/BulkSharp/issues/8) |
 | 4 | R-004 | Repo and CI hygiene (root build, least-privilege CI, templates, Dependabot, changelog) | S | Project health, DX, Security | No | proposed | [#9](https://github.com/kalfonh/BulkSharp/issues/9) |
 | 5 | R-005 | Align field lengths and truncate stored error messages | S | Correctness, Durability | No | proposed | [#10](https://github.com/kalfonh/BulkSharp/issues/10) |
-| 6 | R-006 | Gateway: stop retrying non-idempotent requests, honour its resilience options | S | Security, Correctness | No | proposed | [#11](https://github.com/kalfonh/BulkSharp/issues/11) |
+| 6 | R-006 | Gateway: stop retrying non-idempotent requests, honour its resilience options | S | Security, Correctness | No | done | [#11](https://github.com/kalfonh/BulkSharp/issues/11), [#29](https://github.com/kalfonh/BulkSharp/pull/29) |
 | 7 | R-007 | SQL Server and multi-instance integration tests in CI | M | Correctness, Durability | No | in progress (cancel and crash-recovery tests started 2026-12-20) | [#12](https://github.com/kalfonh/BulkSharp/issues/12), PR pending |
 | 8 | R-008 | Atomic operation claim and status-preserving updates | M | Correctness, Scalability | No | proposed | [#13](https://github.com/kalfonh/BulkSharp/issues/13) |
 | 9 | R-009 | Supported schema lifecycle: EF migrations and SQL scripts, 0.1 → 0.2 → 0.3 upgrade | M | Data and schema | No | in progress (started 2026-12-20) | [#14](https://github.com/kalfonh/BulkSharp/issues/14), PR pending |

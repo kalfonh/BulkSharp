@@ -5,6 +5,26 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- Gateway: write requests (`POST`, `PUT`, `PATCH`, `DELETE`) to a backend are no longer
+  retried. Before, one `POST /api/bulks` could reach a backend three times after transient
+  failures and create duplicate operations. Safe methods are still retried (R-006)
+- Gateway: `HttpRetryCount`, `CircuitBreakerFailureThreshold` and
+  `CircuitBreakerBreakDuration` now take effect; they were ignored and library defaults
+  applied. `HttpRetryCount = 0` turns retries off (R-006)
+- Gateway: `HttpTimeout` now sets the resilience pipeline's attempt and total timeouts.
+  Before, a fixed 10-second attempt timeout cut off slower backend calls, such as large
+  uploads, whatever `HttpTimeout` said (R-006)
+
+### Changed
+- Gateway: out-of-range resilience options throw `ArgumentOutOfRangeException` from
+  `AddBulkSharpGateway`: `HttpTimeout` outside 10 ms to 12 hours (including
+  `Timeout.InfiniteTimeSpan`), negative `HttpRetryCount`, `CircuitBreakerFailureThreshold`
+  below 2, `CircuitBreakerBreakDuration` outside 0.5 s to 1 day. These values were ignored
+  before (R-006)
+
 ## [0.2.0] - 2026-08-09
 
 Makes BulkSharp frontend-agnostic: an HTTP API product with an optional Blazor UI, rather
