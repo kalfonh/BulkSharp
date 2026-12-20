@@ -1,3 +1,5 @@
+using BulkSharp.Core.Constants;
+
 namespace BulkSharp.Core.Domain.Operations;
 
 public sealed class BulkRowRecord
@@ -10,7 +12,17 @@ public sealed class BulkRowRecord
     public int StepIndex { get; set; }
     public RowRecordState State { get; set; } = RowRecordState.Pending;
     public BulkErrorType? ErrorType { get; set; }
-    public string? ErrorMessage { get; set; }
+    private string? _errorMessage;
+
+    /// <summary>
+    /// Why the row or step failed. Values longer than <see cref="BulkSharpLimits.ErrorMessageMaxLength"/>
+    /// are truncated so the row record flush cannot fail on the column length.
+    /// </summary>
+    public string? ErrorMessage
+    {
+        get => _errorMessage;
+        set => _errorMessage = BulkSharpLimits.TruncateOrNull(value, BulkSharpLimits.ErrorMessageMaxLength);
+    }
     public string? RowData { get; set; }
     public string? SignalKey { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;

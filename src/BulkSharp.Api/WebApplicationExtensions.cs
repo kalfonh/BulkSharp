@@ -5,6 +5,7 @@ using BulkSharp.Core.Abstractions.Events;
 using BulkSharp.Core.Attributes;
 using BulkSharp.Core.Abstractions.Storage;
 using BulkSharp.Core.Configuration;
+using BulkSharp.Core.Constants;
 using BulkSharp.Core.Domain.Export;
 using BulkSharp.Core.Domain.Notifications;
 using BulkSharp.Core.Domain.Operations;
@@ -451,8 +452,8 @@ public static class WebApplicationExtensions
             if (record == null)
                 return Results.NotFound(new { error = $"No waiting step found for signal key '{key}'" });
 
-            var errorMessage = request.ErrorMessage?.Length > 2000
-                ? request.ErrorMessage[..2000]
+            var errorMessage = request.ErrorMessage?.Length > BulkSharpLimits.ErrorMessageMaxLength
+                ? request.ErrorMessage[..BulkSharpLimits.ErrorMessageMaxLength]
                 : request.ErrorMessage ?? string.Empty;
 
             // Try in-process signal first (same-process scenario)
@@ -556,11 +557,15 @@ public static class WebApplicationExtensions
             if (string.IsNullOrWhiteSpace(createdBy))
                 return Results.BadRequest("Created by is required");
 
-            if (operationName.Length > 200)
-                return Results.BadRequest("Operation name must not exceed 200 characters");
+            // Limits match the storage columns, so a request that passes here cannot fail on write.
+            if (operationName.Length > BulkSharpLimits.OperationNameMaxLength)
+                return Results.BadRequest($"Operation name must not exceed {BulkSharpLimits.OperationNameMaxLength} characters");
 
-            if (createdBy.Length > 200)
-                return Results.BadRequest("Created by must not exceed 200 characters");
+            if (createdBy.Length > BulkSharpLimits.CreatedByMaxLength)
+                return Results.BadRequest($"Created by must not exceed {BulkSharpLimits.CreatedByMaxLength} characters");
+
+            if (file.FileName.Length > BulkSharpLimits.FileNameMaxLength)
+                return Results.BadRequest($"File name must not exceed {BulkSharpLimits.FileNameMaxLength} characters");
 
             if (metadataJson.Length > 1_048_576)
                 return Results.BadRequest("Metadata JSON must not exceed 1 MB");

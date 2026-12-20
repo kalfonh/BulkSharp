@@ -5,6 +5,31 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- `BulkSharpLimits` (`BulkSharp.Core.Constants`): the maximum length of every persisted text
+  field. The Entity Framework model, the HTTP API and the operation service all read it
+  (R-005)
+
+### Fixed
+- `POST /api/bulks` accepted 200-character `operationName` and `createdBy` values for
+  100-character columns, so the request passed validation and then failed in SQL Server with
+  a 500. It now returns 400 above 100 characters, and also rejects file names longer than the
+  200-character `FileName` column (R-005, #10)
+- A failure with a message longer than 2000 characters made the final status write fail and
+  left the operation stuck in `Validating` or `Running`. Error messages on operations and row
+  records, and event feed messages, are now truncated to their column length and end with `…`
+  (R-005, #10)
+
+### Changed
+- `IBulkOperationService.CreateBulkOperationAsync` throws `ArgumentException` when the
+  operation name, `createdBy` or file name is longer than its column, before anything is
+  written. With SQL Server these values already failed; with in-memory storage they used to be
+  accepted
+- `BulkSharpOptions.ServiceName` longer than 200 characters (the `Source` column) now fails
+  options validation at startup
+
 ## [0.2.0] - 2026-08-09
 
 Makes BulkSharp frontend-agnostic: an HTTP API product with an optional Blazor UI, rather
