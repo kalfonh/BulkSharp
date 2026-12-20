@@ -37,6 +37,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   five or more steps each)
 - Retry recounted successful and failed rows by loading every row record of the operation into memory; it now uses
   a grouped aggregate query
+- Retrying all failed rows (`POST /api/bulks/{id}/retry`, `IBulkRetryService.RetryFailedRowsAsync`) read only the
+  first 1000 error records, so at most 1000 failed records were retried. Every failed row is now submitted. The
+  eligibility check (`CanRetryAsync`) had the same limit and could report "no retryable failed rows" when the first
+  1000 errors were validation failures
 
 ## [0.2.0] - 2026-08-09
 
