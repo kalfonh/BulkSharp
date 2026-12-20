@@ -105,10 +105,12 @@ public class CancellationUnderLoadTests
     {
         await using var host = await TestHost.StartAsync(maxRowConcurrency: 2, workerCount: 1);
 
-        var blocker = await host.CreateAsync(CancelLoadOperation.Name, rows: 40);
+        // The blocker must still be busy when the test looks: 400 rows keep the single worker busy for ~20 s,
+        // so a test thread delayed by a loaded CI runner can't miss a short window and time out. It is cancelled below.
+        var blocker = await host.CreateAsync(CancelLoadOperation.Name, rows: 400);
         var queued = await host.CreateAsync(CancelLoadOperation.Name, rows: 40);
 
-        await host.WaitUntilAsync(blocker, op => op.Status == BulkOperationStatus.Running);
+        await host.WaitUntilAsync(blocker, op => op.Status is BulkOperationStatus.Validating or BulkOperationStatus.Running);
         (await host.GetAsync(queued)).Status.Should().Be(BulkOperationStatus.Pending);
 
         await host.Service.CancelBulkOperationAsync(queued);
