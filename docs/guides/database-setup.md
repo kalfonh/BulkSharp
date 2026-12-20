@@ -176,6 +176,13 @@ BulkSharp creates five tables:
 | `BulkRowRetryHistory` | Snapshot of each failed row attempt before a retry |
 | `BulkOperationEvents` | Operation event feed (0.2.0 and later) |
 
+### Column Lengths
+
+Text column sizes come from `BulkSharpLimits` (`BulkSharp.Core.Constants`), which the API and
+the operation service also validate against. For example `OperationName` and `CreatedBy` are
+100 characters, `FileName` 200 and `ErrorMessage` 2000. Error and event messages longer than
+their column are truncated rather than rejected.
+
 ### Key Indexes
 
 - `BulkOperations`: Status, CreatedAt, OperationName, CreatedBy

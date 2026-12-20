@@ -20,6 +20,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Issue templates for bug reports and feature requests, a pull request template with
   roadmap and STATUS fields, and Dependabot version updates for NuGet packages and GitHub
   Actions (R-004)
+- `BulkSharpLimits` (`BulkSharp.Core.Constants`): the maximum length of every persisted text
+  field. The Entity Framework model, the HTTP API and the operation service all read it
+  (R-005)
 
 ### Changed
 - The Production sample applies migrations at startup instead of dropping and recreating its
@@ -35,6 +38,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `Timeout.InfiniteTimeSpan`), negative `HttpRetryCount`, `CircuitBreakerFailureThreshold`
   below 2, `CircuitBreakerBreakDuration` outside 0.5 s to 1 day. These values were ignored
   before (R-006)
+- `IBulkOperationService.CreateBulkOperationAsync` throws `ArgumentException` when the
+  operation name, `createdBy` or file name is longer than its column, before anything is
+  written. With SQL Server these values already failed; with in-memory storage they used to be
+  accepted
+- `BulkSharpOptions.ServiceName` longer than 200 characters (the `Source` column) now fails
+  options validation at startup
 
 ### Fixed
 - Gateway: write requests (`POST`, `PUT`, `PATCH`, `DELETE`) to a backend are no longer
@@ -49,6 +58,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Gateway: a resilience handler added to every `HttpClient` with `ConfigureHttpClientDefaults`
   (Aspire service defaults do this) is removed from the gateway's backend clients, which
   would otherwise still retry writes with library defaults. Other default handlers stay (R-006)
+- `POST /api/bulks` accepted 200-character `operationName` and `createdBy` values for
+  100-character columns, so the request passed validation and then failed in SQL Server with
+  a 500. It now returns 400 above 100 characters, and also rejects file names longer than the
+  200-character `FileName` column (R-005, #10)
+- A failure with a message longer than 2000 characters made the final status write fail and
+  left the operation stuck in `Validating` or `Running`. Error messages on operations and row
+  records, and event feed messages, are now truncated to their column length and end with `…`
+  (R-005, #10)
 
 ## [0.2.0] - 2026-08-09
 

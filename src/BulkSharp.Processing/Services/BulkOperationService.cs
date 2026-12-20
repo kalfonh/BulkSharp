@@ -44,6 +44,12 @@ internal sealed class BulkOperationService(
     {
         logger.CreatingBulkOperation(operationName);
 
+        // Reject values the storage columns cannot hold before anything is written, so the
+        // caller gets an ArgumentException instead of a database error halfway through.
+        EnsureMaxLength(operationName, BulkSharpLimits.OperationNameMaxLength, nameof(operationName));
+        EnsureMaxLength(createdBy, BulkSharpLimits.CreatedByMaxLength, nameof(createdBy));
+        EnsureMaxLength(fileName, BulkSharpLimits.FileNameMaxLength, nameof(fileName));
+
         // Create operation record first to avoid orphaned files if file storage succeeds but record creation fails
         var operation = new BulkOperation
         {
@@ -89,6 +95,12 @@ internal sealed class BulkOperationService(
 
         logger.CreatedBulkOperation(operation.Id);
         return operation.Id;
+    }
+
+    private static void EnsureMaxLength(string? value, int maxLength, string paramName)
+    {
+        if (value?.Length > maxLength)
+            throw new ArgumentException($"{paramName} must not exceed {maxLength} characters.", paramName);
     }
 
     public Task<Guid> CreateBulkOperationAsync(

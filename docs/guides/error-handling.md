@@ -74,6 +74,11 @@ if (operation!.Status == BulkOperationStatus.Failed)
 }
 ```
 
+Error messages on operations and row records are stored up to
+`BulkSharpLimits.ErrorMessageMaxLength` (2000) characters. A longer message, such as a
+large exception message, is truncated and ends with `…`, so recording the failure can never
+fail on the column length. Event feed messages are truncated the same way.
+
 ## Operation Status Transitions
 
 | Status | Meaning |

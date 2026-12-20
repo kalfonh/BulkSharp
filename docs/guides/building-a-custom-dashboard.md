@@ -153,6 +153,12 @@ Surface those errors rather than submitting an operation that will fail.
 | `notifications` | no | JSON notification options |
 | `createdBy` | conditional | **Ignored when the request is authenticated** |
 
+Lengths are checked against the storage columns, so a request that passes cannot fail on
+write: `operationName` and `createdBy` (including a name taken from the authenticated
+principal) up to 100 characters, the uploaded file name up to 200. Longer values return
+`400 Bad Request`. The limits are public constants in `BulkSharpLimits`
+(`BulkSharp.Core.Constants`), so a client can validate before submitting.
+
 Attribution comes from the authenticated principal via `IBulkUserResolver`. The form value
 is only honoured for anonymous self-hosting. Register your own resolver to change how the
 identity is derived:

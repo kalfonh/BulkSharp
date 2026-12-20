@@ -1,3 +1,4 @@
+using BulkSharp.Core.Constants;
 using BulkSharp.Core.Contracts;
 
 namespace BulkSharp.Core.Domain.Events;
@@ -31,8 +32,17 @@ public sealed class BulkOperationEventRecord
     /// <summary>How the event should be surfaced.</summary>
     public OperationEventSeverity Severity { get; set; }
 
-    /// <summary>Human-readable summary.</summary>
-    public string Message { get; set; } = string.Empty;
+    private string _message = string.Empty;
+
+    /// <summary>
+    /// Human-readable summary. Values longer than <see cref="BulkSharpLimits.EventMessageMaxLength"/>
+    /// are truncated, because a failure message is embedded here and may be arbitrarily long.
+    /// </summary>
+    public string Message
+    {
+        get => _message;
+        set => _message = BulkSharpLimits.Truncate(value ?? string.Empty, BulkSharpLimits.EventMessageMaxLength);
+    }
 
     /// <summary>When the event occurred, in UTC.</summary>
     public DateTime Timestamp { get; set; }
