@@ -65,6 +65,26 @@ internal static class GatewayResilience
                 : PredicateResult.False();
     }
 
+    private static readonly System.Reflection.Assembly ResilienceAssembly = typeof(HttpStandardResilienceOptions).Assembly;
+
+    /// <summary>
+    /// Removes every resilience handler except the last one, which is the gateway's own:
+    /// client defaults are applied before the gateway's per-client configuration. Handlers
+    /// are matched by assembly because the handler type itself is marked experimental.
+    /// </summary>
+    internal static void KeepOnlyGatewayPipeline(IList<DelegatingHandler> handlers)
+    {
+        var gatewayPipeline = handlers.LastOrDefault(IsResilienceHandler);
+        for (var i = handlers.Count - 1; i >= 0; i--)
+        {
+            if (IsResilienceHandler(handlers[i]) && !ReferenceEquals(handlers[i], gatewayPipeline))
+                handlers.RemoveAt(i);
+        }
+    }
+
+    private static bool IsResilienceHandler(DelegatingHandler handler)
+        => handler.GetType().Assembly == ResilienceAssembly;
+
     internal static bool IsSafeMethod(HttpMethod? method) =>
         method == HttpMethod.Get || method == HttpMethod.Head
         || method == HttpMethod.Options || method == HttpMethod.Trace;

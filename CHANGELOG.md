@@ -17,6 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Gateway: `HttpTimeout` now sets the resilience pipeline's attempt and total timeouts.
   Before, a fixed 10-second attempt timeout cut off slower backend calls, such as large
   uploads, whatever `HttpTimeout` said (R-006)
+- Gateway: a resilience handler added to every `HttpClient` with `ConfigureHttpClientDefaults`
+  (Aspire service defaults do this) is removed from the gateway's backend clients, which
+  would otherwise still retry writes with library defaults. Other default handlers stay (R-006)
 
 ### Changed
 - Gateway: out-of-range resilience options throw `ArgumentOutOfRangeException` from

@@ -74,6 +74,50 @@ public class GatewayResilienceTests
         response.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
     }
 
+    /// <summary>
+    /// Aspire service defaults add a standard resilience handler to every HttpClient. That
+    /// handler must not resend a create on the gateway's behalf.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task PostBulk_WithAspireStyleClientDefaults_IsSentExactlyOnce(bool defaultsFirst)
+    {
+        var backend = new ScriptedBackend(HttpStatusCode.ServiceUnavailable);
+        var services = new ServiceCollection();
+        if (defaultsFirst)
+            services.ConfigureHttpClientDefaults(http => http.AddStandardResilienceHandler());
+        services.AddBulkSharpGateway(gw => gw.AddBackend(Backend, "http://svc.test"));
+        if (!defaultsFirst)
+            services.ConfigureHttpClientDefaults(http => http.AddStandardResilienceHandler());
+        services.AddHttpClient(ClientName).ConfigurePrimaryHttpMessageHandler(() => backend);
+        services.Configure<HttpStandardResilienceOptions>(PipelineOptionsName, o => o.Retry.Delay = TimeSpan.Zero);
+        using var sp = services.BuildServiceProvider();
+        var client = sp.GetRequiredService<IBackendClientFactory>().GetClient(Backend);
+
+        using var response = await client.PostBulkAsync(new StringContent("Name\nAda"), "text/csv");
+
+        backend.Calls.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Get_WithAspireStyleClientDefaults_UsesGatewayRetryCount()
+    {
+        var backend = new ScriptedBackend(HttpStatusCode.ServiceUnavailable);
+        var services = new ServiceCollection();
+        services.ConfigureHttpClientDefaults(http => http.AddStandardResilienceHandler());
+        services.AddBulkSharpGateway(gw => gw
+            .AddBackend(Backend, "http://svc.test")
+            .ConfigureResilience(o => o.HttpRetryCount = 1));
+        services.AddHttpClient(ClientName).ConfigurePrimaryHttpMessageHandler(() => backend);
+        services.Configure<HttpStandardResilienceOptions>(PipelineOptionsName, o => o.Retry.Delay = TimeSpan.Zero);
+        using var sp = services.BuildServiceProvider();
+
+        using var response = await CreateClient(sp).GetAsync("api/bulks");
+
+        backend.Calls.Should().Be(2);
+    }
+
     [Theory]
     [InlineData("POST")]
     [InlineData("PUT")]

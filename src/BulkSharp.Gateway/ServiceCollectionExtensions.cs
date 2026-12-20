@@ -64,6 +64,12 @@ public static class BulkSharpGatewayServiceCollectionExtensions
             // TRACE) are retried, so a create or cancel is never sent twice.
             clientBuilder.AddStandardResilienceHandler(
                 resilience => GatewayResilience.Apply(resilience, options));
+
+            // Hosts often add a resilience handler to every client through
+            // ConfigureHttpClientDefaults (Aspire service defaults do). That handler would
+            // still retry writes, so the gateway's own pipeline must be the only one.
+            clientBuilder.ConfigureAdditionalHttpMessageHandlers(
+                (handlers, _) => GatewayResilience.KeepOnlyGatewayPipeline(handlers));
         }
 
         return services;

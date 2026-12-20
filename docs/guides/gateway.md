@@ -135,6 +135,7 @@ Out-of-range values throw `ArgumentOutOfRangeException` from `AddBulkSharpGatewa
 
 - Each backend gets its own named `HttpClient` with retry, circuit breaker and timeouts, all set from `ConfigureResilience`
 - Only safe methods (`GET`, `HEAD`, `OPTIONS`, `TRACE`) are retried. Creates, validations, cancels, signals and retries are sent once, because the backend may already have acted on a request that then failed; resending `POST /api/bulks` could create the operation twice. A failed write returns the backend's error to the caller, who decides whether to try again
+- The gateway's pipeline is the only resilience handler on its backend clients. One added to every client through `ConfigureHttpClientDefaults` (as Aspire service defaults do) is removed from them, because it would still retry writes; other default handlers, such as service discovery, stay
 - One backend down never takes down the gateway
 - Fan-out endpoints skip failed backends and return partial results
 - `CancellationToken` from the HTTP request context is forwarded to all backend calls
