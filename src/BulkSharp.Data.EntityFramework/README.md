@@ -6,6 +6,7 @@ SQL Server persistence provider for BulkSharp using Entity Framework Core.
 
 - Operation, row record, and file metadata persistence via EF Core
 - Durable operation event store, shared across service instances
+- Shipped EF Core migrations and SQL scripts, including the 0.1.0 to 0.2.0 upgrade
 - Optimistic concurrency with row versioning
 - Retry-on-failure for transient SQL errors
 - `IDbContextFactory` pattern for thread-safe background processing
@@ -44,6 +45,21 @@ Or with a custom DbContext:
 services.AddBulkSharp(builder => builder
     .UseMetadataStorage(ms => ms.UseEntityFramework<AppDbContext>()));
 ```
+
+## Schema
+
+The package ships EF Core migrations for the built-in `BulkSharpDbContext`. Apply them at
+startup, or from a deployment step when several instances run:
+
+```csharp
+await app.Services.MigrateBulkSharpDatabaseAsync();
+```
+
+This also adopts a database created by `EnsureCreated`, applying only what it is missing, so a
+0.1.0 database is upgraded to 0.2.0 in place. The `sql/` folder of the package holds an
+idempotent schema script and `upgrade-0.1.0-to-0.2.0.sql` for teams that apply SQL themselves.
+A custom context derived from `BulkSharpDbContext` owns its migrations; generate them with
+`dotnet ef migrations add`. See the Database Setup guide below.
 
 ## Links
 

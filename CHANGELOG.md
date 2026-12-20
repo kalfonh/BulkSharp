@@ -8,11 +8,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- EF Core migrations for the built-in `BulkSharpDbContext`: `InitialCreate` (the 0.1.0
+  schema) and `AddOperationEvents` (the 0.2.0 `BulkOperationEvents` table and
+  `BulkOperations.NotificationOptionsJson` column)
+- `MigrateBulkSharpDatabaseAsync()` on `IServiceProvider` and `BulkSharpDbContext`, which
+  applies pending migrations and adopts databases created by `EnsureCreated`, so a 0.1.0
+  database is upgraded in place
+- SQL scripts in the package's `sql/` folder: an idempotent full schema script and
+  `upgrade-0.1.0-to-0.2.0.sql`
+- Database Setup guide section on upgrading from 0.1.0 to 0.2.0
 - `BulkRowRecordQuery.SignalKeyPrefix` and `BulkRowRecordQuery.MaxPageSize`
 - `IBulkRowRecordRepository.QueryDistinctRowNumbersAsync(BulkRowRecordQuery)` to page the rows that match a filter,
   and `IBulkRowRecordRepository.CountRowsByLatestStepStateAsync(Guid)` to count rows by their latest step state. Both
   have default implementations, so existing custom repositories keep compiling; the in-memory and Entity Framework
   repositories override them, and the EF versions run in SQL
+
+### Changed
+- The Production sample applies migrations at startup instead of dropping and recreating its
+  database
 
 ### Fixed
 - Signal endpoints (`POST /api/bulks/{id}/signal/{key}` and `.../fail`) found the waiting row only among the first
