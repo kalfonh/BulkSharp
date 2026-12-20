@@ -10,6 +10,7 @@ namespace BulkSharp.IntegrationTests;
 /// part of the multi-instance suite.
 /// </summary>
 [Trait("Category", "Integration")]
+[Collection(SerialLoadCollection.Name)]
 public class ConcurrentClaimTests
 {
     [Theory]

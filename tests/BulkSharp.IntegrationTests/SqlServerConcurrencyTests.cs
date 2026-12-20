@@ -21,6 +21,7 @@ public sealed class SqlServerTheoryAttribute : TheoryAttribute
 /// creates and drops its own database.
 /// </summary>
 [Trait("Category", "SqlServer")]
+[Collection(SerialLoadCollection.Name)]
 public sealed class SqlServerConcurrencyTests : IAsyncLifetime
 {
     private readonly string _connectionString;
