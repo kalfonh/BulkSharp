@@ -39,7 +39,7 @@ Ranked by value to a production adopter divided by effort. Sizes: **S** ≤ 1 da
 | 9 | R-009 | Supported schema lifecycle: EF migrations and SQL scripts, 0.1 → 0.2 → 0.3 upgrade | M | Data and schema | No | in progress (started 2026-12-20) | [#14](https://github.com/kalfonh/BulkSharp/issues/14), PR pending |
 | 10 | R-010 | Cross-process cancellation | S | Correctness | No | proposed | [#15](https://github.com/kalfonh/BulkSharp/issues/15) |
 | 11 | R-011 | Remove silent caps in signal lookup, row filtering and retry recount | S | Scalability, Correctness | No | proposed | [#16](https://github.com/kalfonh/BulkSharp/issues/16) |
-| 12 | R-012 | Target .NET 10 alongside .NET 8 | M | Packaging, Security | No | in progress (started 2026-12-20 as ".NET 9 and 10"; see ADR 0004 on .NET 9) | [#17](https://github.com/kalfonh/BulkSharp/issues/17), PR pending |
+| 12 | R-012 | Target .NET 10 alongside .NET 8 | M | Packaging, Security | No | done (2026-12-20; owner chose `net8.0;net9.0;net10.0`, see ADR 0004) | [#17](https://github.com/kalfonh/BulkSharp/issues/17), [#26](https://github.com/kalfonh/BulkSharp/pull/26) |
 
 ### Next (0.4.0: survives deploys and scales out)
 
@@ -192,7 +192,7 @@ Evidence links: "STATUS" = [scorecard](docs/project/STATUS.md#scorecard), "Rn" =
 - **Problem:** `net8.0` is the only target and left support on 2026-11-10. Moves Packaging, Security.
 - **Evidence:** STATUS "At a glance"; every `src/*/*.csproj`.
 - **Scope:** all `src` projects (`TargetFrameworks`), tests run on both, CI SDK matrix, `global.json`, dependency versions per TFM. Not breaking.
-- **Approach:** multi-target `net8.0;net10.0` in 0.3 so current users can move at their pace; drop `net8.0` in the first release after 1.0 or by 0.5, whichever is first. See [ADR 0004](docs/project/decisions/0004-target-frameworks.md). Rejected: `net10.0` only now (strands users mid-migration); adding `net11.0` (STS, add when a feature needs it).
+- **Approach:** multi-target `net8.0;net9.0;net10.0` in 0.3 (owner's decision 2026-12-20, done in [#26](https://github.com/kalfonh/BulkSharp/pull/26)) so current users can move at their pace; drop `net8.0` in the first release after 1.0 or by 0.5, whichever is first. See [ADR 0004](docs/project/decisions/0004-target-frameworks.md). Rejected: `net10.0` only now (strands users mid-migration); adding `net11.0` (STS, add when a feature needs it).
 - **Size:** M, 2 PRs. **Risk:** medium (dependency matrix). **Test:** full suite on both TFMs.
 - **Value:** everyone.
 
