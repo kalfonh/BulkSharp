@@ -4,6 +4,8 @@ This guide shows how to add BulkSharp with the Blazor dashboard to an ASP.NET Co
 
 ## 1. Install packages
 
+> BulkSharp packages are on GitHub Packages for now (nuget.org support is coming soon). Add the feed first: see [Installation](installation.md).
+
 ```bash
 dotnet add package BulkSharp
 dotnet add package BulkSharp.Dashboard

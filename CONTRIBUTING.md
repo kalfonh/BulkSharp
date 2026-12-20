@@ -138,7 +138,7 @@ Types:
 2. Update CHANGELOG.md
 3. Create a release PR
 4. Tag the release after merging (e.g., `git tag v0.9.0-beta.2`)
-5. CI publishes NuGet packages to GitHub Packages automatically
+5. CI publishes NuGet packages to GitHub Packages automatically (nuget.org publishing is coming soon)
 
 ## Project Status and Planning
 
