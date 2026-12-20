@@ -28,9 +28,9 @@ dotnet build
 
 This builds every project in `BulkSharp.sln`, for every target framework (`net8.0`, `net9.0`, `net10.0`),
 on the .NET 10 SDK. Add `-f net10.0` to `dotnet test` to run one framework only. The Aspire AppHost sample
-(`samples/BulkSharp.Sample.Production.AppHost`) is left out of the solution's build configuration because its
-Aspire 13.1.2 packages have advisories that the SDK's NuGet audit rejects. To run it, build or run that project
-directly:
+(`samples/BulkSharp.Sample.Production.AppHost`) is left out of the solution's build configuration. It currently
+fails the SDK's NuGet audit (advisories against Aspire 13.1.2) until its packages are updated; after that, build
+or run it directly:
 
 ```bash
 dotnet run --project samples/BulkSharp.Sample.Production.AppHost
