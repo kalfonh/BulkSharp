@@ -1,5 +1,3 @@
-using BulkSharp.Data.EntityFramework;
-using Microsoft.EntityFrameworkCore;
 
 namespace BulkSharp.Sample.Production.Services;
 
@@ -14,15 +12,12 @@ public sealed class DatabaseInitializer(
         {
             try
             {
-                using var scope = serviceProvider.CreateScope();
-                var dbContext = scope.ServiceProvider.GetRequiredService<BulkSharpDbContext>();
+                logger.LogInformation("Applying BulkSharp migrations (attempt {Attempt})...", attempt);
 
-                logger.LogInformation("Ensuring database schema exists (attempt {Attempt})...", attempt);
-
-                // EnsureCreatedAsync is a no-op if the database already exists, so new entities
-                // added after initial creation won't get their tables. Delete + recreate for dev.
-                await dbContext.Database.EnsureDeletedAsync(stoppingToken).ConfigureAwait(false);
-                await dbContext.Database.EnsureCreatedAsync(stoppingToken).ConfigureAwait(false);
+                // Applies only the migrations the database is missing, so data survives restarts
+                // and upgrades. A single instance runs this sample; a scaled-out deployment should
+                // migrate from one place before instances start.
+                await serviceProvider.MigrateBulkSharpDatabaseAsync(stoppingToken).ConfigureAwait(false);
                 logger.LogInformation("Database schema ready");
                 readySignal.Signal();
                 return;

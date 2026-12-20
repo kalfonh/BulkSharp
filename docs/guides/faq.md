@@ -172,7 +172,7 @@ app.UseBulkSharpDashboard(configureAdditionalEndpoints: endpoints =>
 
 ### Do I need to run migrations?
 
-If using `EnsureCreatedAsync()` (as in the Production sample), no. For production databases, generate and apply EF Core migrations from `BulkSharpDbContext`.
+Yes, but BulkSharp ships them. With the built-in `BulkSharpDbContext`, call `await app.Services.MigrateBulkSharpDatabaseAsync()` at startup or in a deployment step, or run the SQL scripts included in the package. With your own context derived from `BulkSharpDbContext`, generate migrations with `dotnet ef migrations add`. `EnsureCreatedAsync()` cannot upgrade an existing database, so use it only for tests. See [Database Setup](database-setup.md), including the 0.1.0 to 0.2.0 upgrade.
 
 ### Can I use my own DbContext?
 
