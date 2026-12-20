@@ -4,7 +4,7 @@ This guide walks through creating a console application that processes a CSV fil
 
 ## Prerequisites
 
-- .NET 8.0 SDK or later
+- An app targeting .NET 8, 9 or 10 (BulkSharp ships `net8.0`, `net9.0` and `net10.0` builds)
 
 ## 1. Create the project
 

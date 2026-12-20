@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFrameworks>$(BulkSharpTargetFrameworks)</TargetFrameworks>
     <PackageId>BulkSharp</PackageId>
     <Product>BulkSharp</Product>
     <Description>A production-grade .NET library for bulk data processing operations with support for CSV, JSON, and custom formats. Features include step-based operations, validation, error handling, and extensible storage providers.</Description>
