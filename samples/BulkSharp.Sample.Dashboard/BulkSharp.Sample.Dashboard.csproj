@@ -10,8 +10,8 @@
     <ProjectReference Include="..\..\src\BulkSharp.Dashboard\BulkSharp.Dashboard.csproj" />
   </ItemGroup>
   <ItemGroup Condition="'$(UsePackageReferences)' == 'true'">
-    <PackageReference Include="BulkSharp" Version="$(Version)" />
-    <PackageReference Include="BulkSharp.Dashboard" Version="$(Version)" />
+    <PackageReference Include="BulkSharp" VersionOverride="$(Version)" />
+    <PackageReference Include="BulkSharp.Dashboard" VersionOverride="$(Version)" />
   </ItemGroup>
 
 </Project>

@@ -10,13 +10,13 @@
     <ProjectReference Include="..\..\src\BulkSharp\BulkSharp.csproj" />
   </ItemGroup>
   <ItemGroup Condition="'$(UsePackageReferences)' == 'true'">
-    <PackageReference Include="BulkSharp" Version="$(Version)" />
+    <PackageReference Include="BulkSharp" VersionOverride="$(Version)" />
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.Extensions.Hosting" Version="8.0.0" />
-    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="8.0.0" />
-    <PackageReference Include="Microsoft.Extensions.Logging.Console" Version="8.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Console" />
   </ItemGroup>
 
 </Project>
