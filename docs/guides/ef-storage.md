@@ -4,6 +4,8 @@ BulkSharp provides SQL Server persistence via Entity Framework Core through the 
 
 ## Installation
 
+> BulkSharp packages are on GitHub Packages for now (nuget.org support is coming soon). Add the feed first: see [Installation](../getting-started/installation.md).
+
 ```bash
 dotnet add package BulkSharp.Data.EntityFramework
 ```
