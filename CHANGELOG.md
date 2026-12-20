@@ -11,6 +11,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `net9.0` and `net10.0` targets for every package, alongside `net8.0`. Each target depends on
   the matching major release of `Microsoft.Extensions.*` and EF Core
 - CI builds and tests each target framework in its own job
+- EF Core migrations for the built-in `BulkSharpDbContext`: `InitialCreate` (the 0.1.0
+  schema) and `AddOperationEvents` (the 0.2.0 `BulkOperationEvents` table and
+  `BulkOperations.NotificationOptionsJson` column)
+- `MigrateBulkSharpDatabaseAsync()` on `IServiceProvider` and `BulkSharpDbContext`, which
+  applies pending migrations and adopts databases created by `EnsureCreated`, so a 0.1.0
+  database is upgraded in place
+- SQL scripts in the package's `sql/` folder: an idempotent full schema script and
+  `upgrade-0.1.0-to-0.2.0.sql`
+- Database Setup guide section on upgrading from 0.1.0 to 0.2.0
 
 ### Changed
 - Building the repository requires the .NET 10 SDK (`global.json`)
@@ -18,6 +27,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   which drops the High-severity `Microsoft.Data.SqlClient` 5.1.1 and
   `Microsoft.Extensions.Caching.Memory` 8.0.0 advisories that the .NET 10 SDK's transitive
   NuGet audit reports
+- The Production sample applies migrations at startup instead of dropping and recreating its
+  database
 
 ## [0.2.0] - 2026-08-09
 

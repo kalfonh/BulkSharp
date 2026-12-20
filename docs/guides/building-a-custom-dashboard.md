@@ -8,6 +8,8 @@ This guide covers what you need to drive the API from outside .NET.
 
 ## Reference the API, not the dashboard
 
+> BulkSharp packages are on GitHub Packages for now (nuget.org support is coming soon). Add the feed first: see [Installation](../getting-started/installation.md).
+
 ```bash
 dotnet add package BulkSharp
 dotnet add package BulkSharp.Api

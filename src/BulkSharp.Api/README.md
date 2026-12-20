@@ -11,6 +11,8 @@ package and adds a Blazor Server dashboard.
 
 ## Install
 
+> BulkSharp packages are on GitHub Packages for now (nuget.org support is coming soon). Add the feed first: see [Installation](https://github.com/kalfonh/BulkSharp/blob/main/docs/getting-started/installation.md).
+
 ```bash
 dotnet add package BulkSharp
 dotnet add package BulkSharp.Api

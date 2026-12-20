@@ -10,6 +10,8 @@
 
   <ItemGroup>
     <None Include="README.md" Pack="true" PackagePath="\" />
+    <!-- Schema scripts for teams that apply SQL themselves. Packed for reference, never copied into a consumer's output. -->
+    <None Include="Sql\*.sql" Pack="true" PackagePath="sql" />
   </ItemGroup>
 
   <ItemGroup>
@@ -19,6 +21,8 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.EntityFrameworkCore" Version="$(EntityFrameworkCoreVersion)" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="$(EntityFrameworkCoreVersion)" />
+    <!-- Design-time only: lets maintainers run `dotnet ef migrations add`. Not a dependency of the package. -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="$(EntityFrameworkCoreVersion)" PrivateAssets="all" />
   </ItemGroup>
 
   <ItemGroup>
