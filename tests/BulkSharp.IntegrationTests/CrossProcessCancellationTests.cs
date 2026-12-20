@@ -10,6 +10,7 @@ namespace BulkSharp.IntegrationTests;
 /// database, and the scheduler is a no-op, so nothing in-process links the cancel to the worker.
 /// </summary>
 [Trait("Category", "Integration")]
+[Collection(SerialLoadCollection.Name)]
 public class CrossProcessCancellationTests
 {
     private const int Rows = 1000;
