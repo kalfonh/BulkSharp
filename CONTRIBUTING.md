@@ -21,6 +21,12 @@ We welcome contributions to BulkSharp! This document provides guidelines for con
 
 ### Building the Project
 
+Package versions are managed centrally in `Directory.Packages.props` (Central
+Package Management): project files declare `PackageReference` without a
+`Version`, and the exact version lives in that one file. NuGet audit runs on
+every restore over direct and transitive packages; moderate, high and critical
+advisories (NU1902-NU1904) fail the build.
+
 ```bash
 dotnet restore
 dotnet build
