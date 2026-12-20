@@ -46,6 +46,22 @@ public sealed class BulkOperation
     /// </summary>
     public byte[]? RowVersion { get; set; }
 
+    /// <summary>
+    /// Returns whether the state machine allows moving from <paramref name="from"/> to <paramref name="to"/>,
+    /// matching the guards in the <c>MarkXxx()</c> methods. A status never transitions to itself.
+    /// Repositories use this to decide whether a status change can be applied on top of another writer's state.
+    /// </summary>
+    public static bool CanTransition(BulkOperationStatus from, BulkOperationStatus to) => (from, to) switch
+    {
+        (BulkOperationStatus.Pending, BulkOperationStatus.Validating) => true,
+        (BulkOperationStatus.Pending or BulkOperationStatus.Validating or BulkOperationStatus.Retrying, BulkOperationStatus.Running) => true,
+        (BulkOperationStatus.Running, BulkOperationStatus.Completed or BulkOperationStatus.CompletedWithErrors) => true,
+        (BulkOperationStatus.Pending or BulkOperationStatus.Validating or BulkOperationStatus.Running or BulkOperationStatus.Retrying, BulkOperationStatus.Failed) => true,
+        (BulkOperationStatus.Pending or BulkOperationStatus.Validating or BulkOperationStatus.Running, BulkOperationStatus.Cancelled) => true,
+        (BulkOperationStatus.CompletedWithErrors, BulkOperationStatus.Retrying) => true,
+        _ => false
+    };
+
     /// <summary>Transitions the operation to Validating state. Only valid from Pending.</summary>
     public void MarkValidating()
     {

@@ -150,7 +150,17 @@ internal sealed class BulkOperationService(
         if (operation?.Status is BulkOperationStatus.Pending or BulkOperationStatus.Running)
         {
             operation.MarkCancelled();
-            await operationRepository.UpdateAsync(operation, cancellationToken).ConfigureAwait(false);
+            try
+            {
+                await operationRepository.UpdateAsync(operation, cancellationToken).ConfigureAwait(false);
+            }
+            catch (BulkOperationConflictException ex)
+            {
+                // The operation finished (or failed) before the cancel was saved; there is nothing left to cancel.
+                logger.CancelIgnoredOperationAlreadyFinished(operationId, ex.CurrentStatus);
+                return;
+            }
+
             await scheduler.CancelBulkOperationAsync(operationId, cancellationToken).ConfigureAwait(false);
         }
     }

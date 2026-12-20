@@ -22,11 +22,17 @@ classDiagram
     class BulkStepSignalFailureException {
         +string SignalKey
     }
+    class BulkOperationConflictException {
+        +Guid OperationId
+        +BulkOperationStatus AttemptedStatus
+        +BulkOperationStatus CurrentStatus
+    }
 
     Exception <|-- BulkProcessingException
     BulkProcessingException <|-- BulkValidationException
     BulkProcessingException <|-- BulkStepTimeoutException
     BulkProcessingException <|-- BulkStepSignalFailureException
+    BulkProcessingException <|-- BulkOperationConflictException
 ```
 
 All BulkSharp exceptions derive from `BulkProcessingException`, which itself extends `System.Exception`. This makes it straightforward to catch all library-specific errors in a single handler while still allowing granular handling when needed.
@@ -117,6 +123,19 @@ Thrown when an external process signals that an async step has failed. The error
 await signalService.SignalFailureAsync(signalKey, "Payment gateway rejected transaction");
 // This causes a BulkStepSignalFailureException on the waiting step
 ```
+
+### BulkOperationConflictException
+
+**Namespace:** `BulkSharp.Core.Exceptions`
+
+Thrown by `IBulkOperationRepository.UpdateAsync` when another writer changed the operation's status first and the caller's status cannot legally follow it, for example a worker saving `Running` after another process cancelled the operation, or a recovery sweep saving `Failed` after the run completed. The stored status is left as the other writer saved it.
+
+**Properties:**
+- `OperationId` — the operation that could not be saved
+- `AttemptedStatus` — the status the caller tried to save
+- `CurrentStatus` — the status already stored
+
+**When thrown:** only on a concurrency conflict, so in practice with a store that enforces `RowVersion` (the Entity Framework repository). The processor catches it, stops processing, saves its row counters without changing the stored status, and logs a warning. The scheduler and orphaned-step recovery skip the operation, and `CancelBulkOperationAsync` returns without cancelling an operation that has already finished. You only see it if you call `UpdateAsync` yourself.
 
 ## BulkErrorType Enum
 

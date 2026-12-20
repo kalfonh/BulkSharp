@@ -5,6 +5,30 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- Several instances picking up the same `Pending` operation no longer leave it stuck in
+  `Validating` or wrongly `Failed`: the processor claims it with one conditional update and
+  only the winner processes it (R-008, #13)
+- The Entity Framework repository no longer adopts another writer's status on a concurrency
+  conflict and reports success. A status that cannot follow the stored one raises
+  `BulkOperationConflictException`; the processor then stops and keeps the other writer's
+  status, saving only its row counters. A worker writing to an operation that another process
+  cancelled now stops at its next progress write instead of running every row
+
+### Added
+- `IBulkOperationRepository.TryClaimAsync(id, expectedStatus, newStatus)`, with a default
+  implementation so existing custom repositories keep compiling. The default reads then writes
+  and is not atomic across processes; override it if several workers share your store
+- `BulkOperation.CanTransition(from, to)`, the state machine's allowed transitions
+- `BulkOperationConflictException`
+
+### Changed
+- Tests that mock `IBulkOperationRepository` with Moq need a setup for `TryClaimAsync`: Moq
+  does not run default interface members, so an unset claim returns `false` and the processor
+  skips the operation
+
 ## [0.2.0] - 2026-08-09
 
 Makes BulkSharp frontend-agnostic: an HTTP API product with an optional Blazor UI, rather
