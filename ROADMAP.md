@@ -38,7 +38,7 @@ Ranked by value to a production adopter divided by effort. Sizes: **S** ≤ 1 da
 | 8 | R-008 | Atomic operation claim and status-preserving updates | M | Correctness, Scalability | No | proposed | [#13](https://github.com/kalfonh/BulkSharp/issues/13) |
 | 9 | R-009 | Supported schema lifecycle: EF migrations and SQL scripts, 0.1 → 0.2 → 0.3 upgrade | M | Data and schema | No | in progress (started 2026-12-20) | [#14](https://github.com/kalfonh/BulkSharp/issues/14), PR pending |
 | 10 | R-010 | Cross-process cancellation | S | Correctness | No | proposed | [#15](https://github.com/kalfonh/BulkSharp/issues/15) |
-| 11 | R-011 | Remove silent caps in signal lookup, row filtering and retry recount | S | Scalability, Correctness | No | proposed | [#16](https://github.com/kalfonh/BulkSharp/issues/16) |
+| 11 | R-011 | Remove silent caps in signal lookup, row filtering and retry recount | S | Scalability, Correctness | No | done | [#16](https://github.com/kalfonh/BulkSharp/issues/16), [#24](https://github.com/kalfonh/BulkSharp/pull/24) |
 | 12 | R-012 | Target .NET 9 and .NET 10 alongside .NET 8 | M | Packaging, Security | No | in progress (owner chose net8.0 + net9.0 + net10.0; see ADR 0004) | [#17](https://github.com/kalfonh/BulkSharp/issues/17), PR pending |
 
 ### Next (0.4.0: survives deploys and scales out)
@@ -184,6 +184,7 @@ Evidence links: "STATUS" = [scorecard](docs/project/STATUS.md#scorecard), "Rn" =
 - **Problem:** signals search only the first 1000 waiting rows; row filtering caps at 10 000 matches; retry recount loads every row record into memory. Moves Scalability, Correctness.
 - **Evidence:** `WebApplicationExtensions.cs:305, 407, 445`; `TypedBulkOperationProcessor.cs:345-370`.
 - **Scope:** `BulkSharp.Api`, `IBulkRowRecordRepository` (aggregate query), EF/in-memory repositories. Additive. Not breaking.
+- **Added to scope (owner, 2026-12-20):** retry submission and the eligibility check read only the first 1000 error records (`BulkRetryService.cs`), so "retry all" retried at most 1000 failed records. Fixed in the same PR.
 - **Approach:** look up signals by the indexed `SignalKey`; page filters in SQL; recount with a grouped aggregate query.
 - **Size:** S, 1–2 PRs. **Risk:** low. **Test:** 1 500 waiting rows, signal the last; 20 000-row filter; retry recount on 100k rows with bounded memory.
 - **Value:** large-file users.

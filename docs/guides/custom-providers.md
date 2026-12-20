@@ -274,6 +274,11 @@ public sealed class DynamoRowRecordRepository : IBulkRowRecordRepository
 
     public Task<PagedResult<BulkRowRecord>> QueryAsync(BulkRowRecordQuery query, CancellationToken cancellationToken = default) => throw new NotImplementedException();
     public Task<PagedResult<int>> QueryDistinctRowNumbersAsync(Guid operationId, int page, int pageSize, CancellationToken cancellationToken = default) => throw new NotImplementedException();
+
+    // Optional overrides. The interface has default implementations built on QueryAsync that hold one entry per row
+    // in memory; override them when your store can page distinct rows or aggregate by state itself.
+    public Task<PagedResult<int>> QueryDistinctRowNumbersAsync(BulkRowRecordQuery query, CancellationToken cancellationToken = default) => throw new NotImplementedException();
+    public Task<IReadOnlyDictionary<RowRecordState, int>> CountRowsByLatestStepStateAsync(Guid operationId, CancellationToken cancellationToken = default) => throw new NotImplementedException();
 }
 
 public sealed class DynamoFileRepository : IBulkFileRepository
@@ -307,7 +312,9 @@ services.AddBulkSharp(builder => builder
 - **`IBulkOperationRepository.UpdateAsync`**: Must respect `BulkOperation.RowVersion` for optimistic concurrency. Increment the version on each write and throw if the stored version does not match the expected value.
 - **`IBulkRowRecordRepository.CreateBatchAsync`**: The processing pipeline writes row records in batches controlled by `BulkSharpOptions.FlushBatchSize`. Use your backend's batch-write capability for efficiency.
 - **`IBulkRowRecordRepository.GetByOperationRowStepAsync`**: Used for validation record lookups during execution. Index on `(OperationId, RowNumber, StepIndex)`.
-- **`IBulkRowRecordRepository.QueryDistinctRowNumbersAsync`**: Used by the dashboard to paginate rows. Must return sorted, distinct row numbers.
+- **`IBulkRowRecordRepository.QueryDistinctRowNumbersAsync`**: Used by the dashboard to paginate rows. Must return sorted, distinct row numbers. The overload that takes a `BulkRowRecordQuery` pages the rows that match a filter; its default implementation reads every matching record through `QueryAsync`, so override it if your store can page distinct values.
+- **`IBulkRowRecordRepository.QueryAsync`**: Honour `SignalKeyPrefix` (index the signal key). The signal endpoints use it to find a waiting row; a provider that ignores it still works, but each signal then reads every waiting row of the operation.
+- **`IBulkRowRecordRepository.CountRowsByLatestStepStateAsync`**: Used by retry to recount successful and failed rows. The default implementation reads every record of the operation through `QueryAsync`; override it with a grouped query for large operations.
 
 ---
 

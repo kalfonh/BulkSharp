@@ -144,10 +144,37 @@ var waiting = await rowRecordRepo.QueryAsync(new BulkRowRecordQuery
 | `ErrorsOnly` | `bool?` | `null` | When true, only records with errors |
 | `FromRowNumber` | `int?` | `null` | Minimum row number (inclusive) |
 | `ToRowNumber` | `int?` | `null` | Maximum row number (inclusive) |
+| `MinRetryAttempt` | `int?` | `null` | Minimum retry attempt (inclusive) |
+| `SignalKeyPrefix` | `string?` | `null` | Only records whose `SignalKey` starts with this text. The EF provider compares with the database collation, which is usually case-insensitive |
 | `Page` | `int` | `1` | Page number |
-| `PageSize` | `int` | `100` | Page size (max 1000) |
+| `PageSize` | `int` | `100` | Page size (max 1000, `BulkRowRecordQuery.MaxPageSize`) |
 | `SortBy` | `string` | `"RowNumber"` | Sort field |
 | `SortDescending` | `bool` | `false` | Sort direction |
+
+A page holds at most 1000 records, so walk `HasNextPage` when you need more.
+
+### Rows and step states
+
+Two queries work on rows rather than records, and run in the database with the EF provider:
+
+```csharp
+// One page of the rows that have at least one Failed record (row numbers, ascending)
+var failedRows = await rowRecordRepo.QueryDistinctRowNumbersAsync(new BulkRowRecordQuery
+{
+    OperationId = operationId,
+    State = RowRecordState.Failed,
+    Page = 3,
+    PageSize = 200
+});
+// failedRows.TotalCount counts rows, not records
+
+// How many rows end in each state, judged by each row's latest step
+var states = await rowRecordRepo.CountRowsByLatestStepStateAsync(operationId);
+var completed = states.GetValueOrDefault(RowRecordState.Completed);
+```
+
+Retry uses `CountRowsByLatestStepStateAsync` to recount an operation's successful and failed rows, and
+`GET /api/bulks/{id}/rows` uses `QueryDistinctRowNumbersAsync` when a filter is set.
 
 ## Dashboard
 

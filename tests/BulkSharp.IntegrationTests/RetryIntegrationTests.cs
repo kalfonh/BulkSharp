@@ -45,9 +45,12 @@ public class RetryIntegrationTests : IDisposable
         RetryTestTracker.Reset(_testRunId);
     }
 
-    private ServiceProvider BuildProvider(Action<BulkSharpOptions>? configureOptions = null)
+    private ServiceProvider BuildProvider(
+        Action<BulkSharpOptions>? configureOptions = null,
+        Action<IServiceCollection>? configureServices = null)
     {
         var services = new ServiceCollection();
+        configureServices?.Invoke(services);
         services.AddBulkSharp(builder =>
         {
             builder
@@ -103,6 +106,67 @@ public class RetryIntegrationTests : IDisposable
         Assert.Equal(BulkOperationStatus.Completed, operation!.Status);
         Assert.Equal(3, operation.SuccessfulRows);
         Assert.Equal(0, operation.FailedRows);
+    }
+
+    [Fact]
+    public async Task Retry_RecountsWithAggregateQuery_WithoutLoadingEveryRowRecord()
+    {
+        var recorder = new RecordingRowRecordRepository(new InMemoryBulkRowRecordRepository());
+        var provider = BuildProvider(configureServices: services =>
+            services.AddSingleton<IBulkRowRecordRepository>(recorder));
+        var operationService = provider.GetRequiredService<IBulkOperationService>();
+        var retryService = provider.GetRequiredService<IBulkRetryService>();
+        var processor = provider.GetRequiredService<IBulkOperationProcessor>();
+
+        var csv = "Name,Email,Age\nalice,alice@test.com,30\nbob,bob@test.com,25\ncharlie,charlie@test.com,35";
+        var opId = await operationService.CreateBulkOperationAsync(
+            "retryable-row-op", new MemoryStream(Encoding.UTF8.GetBytes(csv)), "test.csv", new RetryMetadata { RequestedBy = "admin" }, "admin");
+        await processor.ProcessOperationAsync(opId);
+
+        recorder.Queries.Clear();
+        await retryService.RetryFailedRowsAsync(opId, new RetryRequest());
+
+        var operation = await operationService.GetBulkOperationAsync(opId);
+        Assert.Equal(3, operation!.SuccessfulRows);
+        Assert.Equal(0, operation.FailedRows);
+        Assert.True(recorder.LatestStepStateCounts > 0, "Retry should recount with the aggregate query");
+        Assert.DoesNotContain(recorder.Queries, q => IsUnfilteredScan(q));
+    }
+
+    private static bool IsUnfilteredScan(BulkRowRecordQuery q) =>
+        q.RowNumber is null && q.RowNumbers is null && q.RowId is null && q.StepIndex is null && q.StepName is null
+        && q.State is null && q.ErrorType is null && q.ErrorsOnly is null && q.FromRowNumber is null
+        && q.ToRowNumber is null && q.MinRetryAttempt is null && q.SignalKeyPrefix is null;
+
+    /// <summary>Forwards to the in-memory repository and records the queries it receives.</summary>
+    private sealed class RecordingRowRecordRepository(IBulkRowRecordRepository inner) : IBulkRowRecordRepository
+    {
+        public ConcurrentQueue<BulkRowRecordQuery> Queries { get; } = new();
+        public int LatestStepStateCounts;
+
+        public Task CreateBatchAsync(IEnumerable<BulkRowRecord> records, CancellationToken ct = default) => inner.CreateBatchAsync(records, ct);
+        public Task UpdateBatchAsync(IEnumerable<BulkRowRecord> records, CancellationToken ct = default) => inner.UpdateBatchAsync(records, ct);
+        public Task CreateAsync(BulkRowRecord record, CancellationToken ct = default) => inner.CreateAsync(record, ct);
+        public Task UpdateAsync(BulkRowRecord record, CancellationToken ct = default) => inner.UpdateAsync(record, ct);
+        public Task<BulkRowRecord?> GetBySignalKeyAsync(string signalKey, CancellationToken ct = default) => inner.GetBySignalKeyAsync(signalKey, ct);
+        public Task<BulkRowRecord?> GetByOperationRowStepAsync(Guid operationId, int rowNumber, int stepIndex, CancellationToken ct = default) =>
+            inner.GetByOperationRowStepAsync(operationId, rowNumber, stepIndex, ct);
+        public Task<PagedResult<int>> QueryDistinctRowNumbersAsync(Guid operationId, int page, int pageSize, CancellationToken ct = default) =>
+            inner.QueryDistinctRowNumbersAsync(operationId, page, pageSize, ct);
+        public Task<PagedResult<int>> QueryDistinctRowNumbersAsync(BulkRowRecordQuery query, CancellationToken ct = default) =>
+            inner.QueryDistinctRowNumbersAsync(query, ct);
+
+        public Task<PagedResult<BulkRowRecord>> QueryAsync(BulkRowRecordQuery query, CancellationToken ct = default)
+        {
+            Queries.Enqueue(query);
+            return inner.QueryAsync(query, ct);
+        }
+
+        public Task<IReadOnlyDictionary<RowRecordState, int>> CountRowsByLatestStepStateAsync(Guid operationId, CancellationToken ct = default)
+        {
+            Interlocked.Increment(ref LatestStepStateCounts);
+            return inner.CountRowsByLatestStepStateAsync(operationId, ct);
+        }
     }
 
     [Fact]

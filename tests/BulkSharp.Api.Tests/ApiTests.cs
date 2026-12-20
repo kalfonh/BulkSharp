@@ -414,4 +414,137 @@ public class ApiTests : IAsyncLifetime
         Assert.Contains("\"totalCount\":", json);
         Assert.DoesNotContain("\"Items\":", json);
     }
+
+    [Fact]
+    public async Task Signal_FindsWaitingRowBeyondFirstThousand()
+    {
+        var operationId = Guid.NewGuid();
+        await SeedWaitingRowsAsync(operationId, 1500);
+
+        var response = await _client.PostAsync($"/api/bulks/{operationId}/signal/order-1500", null);
+
+        response.EnsureSuccessStatusCode();
+        var result = await response.Content.ReadFromJsonAsync<SignalResponse>(BulkSharpJsonSerialization.Options);
+        Assert.Equal(1500, result!.RowNumber);
+        Assert.True(result.Completed);
+        Assert.True(result.CrossProcess);
+
+        var record = await GetRecordAsync(operationId, 1500);
+        Assert.Equal(RowRecordState.Completed, record.State);
+    }
+
+    [Fact]
+    public async Task SignalFail_FindsWaitingRowBeyondFirstThousand()
+    {
+        var operationId = Guid.NewGuid();
+        await SeedWaitingRowsAsync(operationId, 1500);
+
+        var response = await _client.PostAsJsonAsync(
+            $"/api/bulks/{operationId}/signal/order-1200/fail", new { errorMessage = "rejected" });
+
+        response.EnsureSuccessStatusCode();
+        var result = await response.Content.ReadFromJsonAsync<SignalResponse>(BulkSharpJsonSerialization.Options);
+        Assert.Equal(1200, result!.RowNumber);
+        Assert.True(result.Failed);
+
+        var record = await GetRecordAsync(operationId, 1200);
+        Assert.Equal(RowRecordState.Failed, record.State);
+        Assert.Equal("rejected", record.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task Signal_DoesNotMatchALongerKeyThatSharesThePrefix()
+    {
+        var operationId = Guid.NewGuid();
+        using (var scope = _app.Services.CreateScope())
+        {
+            var repo = scope.ServiceProvider.GetRequiredService<IBulkRowRecordRepository>();
+            var record = BulkRowRecord.CreateStep(operationId, 3, null, "approve", 0);
+            record.SignalKey = $"{operationId}:a:5:3"; // user key "a:5", row 3
+            record.MarkWaitingForCompletion();
+            await repo.CreateAsync(record);
+        }
+
+        var wrongKey = await _client.PostAsync($"/api/bulks/{operationId}/signal/a", null);
+        var rightKey = await _client.PostAsync($"/api/bulks/{operationId}/signal/a:5", null);
+
+        Assert.Equal(System.Net.HttpStatusCode.NotFound, wrongKey.StatusCode);
+        rightKey.EnsureSuccessStatusCode();
+    }
+
+    [Fact]
+    public async Task GetRows_WithFilter_PagesPastTenThousandMatchingRows()
+    {
+        var operationId = Guid.NewGuid();
+        using (var scope = _app.Services.CreateScope())
+        {
+            var repo = scope.ServiceProvider.GetRequiredService<IBulkRowRecordRepository>();
+            var records = new List<BulkRowRecord>();
+            for (var row = 1; row <= 20_000; row++)
+            {
+                var validation = BulkRowRecord.CreateValidation(operationId, row);
+                validation.MarkCompleted();
+                var step = BulkRowRecord.CreateStep(operationId, row, null, "import", 0);
+                step.MarkFailed("boom");
+                records.Add(validation);
+                records.Add(step);
+            }
+            await repo.CreateBatchAsync(records);
+        }
+
+        var result = await _client.GetFromJsonAsync<PagedResult<RowProgressDto>>(
+            $"/api/bulks/{operationId}/rows?state=Failed&page=100&pageSize=200", BulkSharpJsonSerialization.Options);
+
+        Assert.Equal(20_000, result!.TotalCount);
+        Assert.Equal(200, result.Items.Count);
+        Assert.Equal(19_801, result.Items[0].RowNumber);
+        Assert.Equal(20_000, result.Items[^1].RowNumber);
+        Assert.All(result.Items, r => Assert.Equal(RowRecordState.Failed, r.CurrentState));
+    }
+
+    [Fact]
+    public async Task GetRows_ReturnsEveryStepWhenAPageHoldsMoreThanAThousandRecords()
+    {
+        // 200 rows x (validation + 5 steps) = 1 200 records, over the 1 000-record query page.
+        var operationId = Guid.NewGuid();
+        using (var scope = _app.Services.CreateScope())
+        {
+            var repo = scope.ServiceProvider.GetRequiredService<IBulkRowRecordRepository>();
+            var records = new List<BulkRowRecord>();
+            for (var row = 1; row <= 200; row++)
+            {
+                records.Add(BulkRowRecord.CreateValidation(operationId, row));
+                for (var step = 0; step < 5; step++)
+                    records.Add(BulkRowRecord.CreateStep(operationId, row, null, $"step{step}", step));
+            }
+            await repo.CreateBatchAsync(records);
+        }
+
+        var result = await _client.GetFromJsonAsync<PagedResult<RowProgressDto>>(
+            $"/api/bulks/{operationId}/rows?pageSize=200", BulkSharpJsonSerialization.Options);
+
+        Assert.Equal(200, result!.Items.Count);
+        Assert.All(result.Items, r => Assert.Equal(5, r.Steps.Count));
+    }
+
+    private async Task SeedWaitingRowsAsync(Guid operationId, int count)
+    {
+        using var scope = _app.Services.CreateScope();
+        var repo = scope.ServiceProvider.GetRequiredService<IBulkRowRecordRepository>();
+        var records = Enumerable.Range(1, count).Select(row =>
+        {
+            var record = BulkRowRecord.CreateStep(operationId, row, null, "approve", 0);
+            record.SignalKey = $"{operationId}:order-{row}:{row}";
+            record.MarkWaitingForCompletion();
+            return record;
+        }).ToList();
+        await repo.CreateBatchAsync(records);
+    }
+
+    private async Task<BulkRowRecord> GetRecordAsync(Guid operationId, int rowNumber)
+    {
+        using var scope = _app.Services.CreateScope();
+        var repo = scope.ServiceProvider.GetRequiredService<IBulkRowRecordRepository>();
+        return (await repo.GetByOperationRowStepAsync(operationId, rowNumber, 0))!;
+    }
 }
