@@ -140,6 +140,11 @@ Types:
 4. Tag the release after merging (e.g., `git tag v0.9.0-beta.2`)
 5. CI publishes NuGet packages to GitHub Packages automatically
 
+## Project Status and Planning
+
+- [docs/project/STATUS.md](docs/project/STATUS.md): current readiness scorecard, risks and verdict. Update it in any PR that changes a rating.
+- [docs/project/system-map.md](docs/project/system-map.md): packages, runtime flow, durability and routes. Update it when the architecture changes.
+
 ## Questions?
 
 If you have questions about contributing, please check existing issues or create a new one.

@@ -163,6 +163,12 @@ dotnet run --project samples/BulkSharp.Sample.Production.AppHost  # Aspire + EF 
 - [Custom Providers](https://github.com/kalfonh/BulkSharp/blob/main/docs/guides/custom-providers.md)
 - [Production Deployment](https://github.com/kalfonh/BulkSharp/blob/main/docs/guides/production.md)
 
+## Project status
+
+BulkSharp is pre-1.0. Where it stands today, the readiness scorecard and known risks are in
+[docs/project/STATUS.md](docs/project/STATUS.md); how the system fits together is in the
+[system map](docs/project/system-map.md).
+
 ## License
 
 [MIT](LICENSE)
