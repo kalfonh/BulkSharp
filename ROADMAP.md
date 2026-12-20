@@ -9,10 +9,11 @@
 (and `STATUS.md` if a readiness rating changes). A dropped item gets an ADR. Statuses: `proposed`, `approved`,
 `in progress`, `done`, `dropped`.
 
-**Claiming an item (people and AI tools alike):** start only an item whose issue has no assignee and no linked open
-PR. Claim it by assigning yourself on the issue (or commenting `claiming` if you can't assign), then push a branch
-named `r-<nnn>-<short-name>` (for example `r-005-field-lengths`) and open a draft PR that references the issue right
-away, so the claim is visible before any real work. Release a claim by unassigning yourself and closing the draft PR.
+**Claiming an item (people and AI tools alike):** every AI tool works as the owner's GitHub account, so the
+assignee doesn't show who has an item. An item is taken when its issue has the `in progress` label or a linked open
+PR; start only one that has neither. To claim it, add the `in progress` label, comment `Claimed by <tool name>`, then
+push a branch named `r-<nnn>-<short-name>` (for example `r-005-field-lengths`) and open a draft PR that references
+the issue right away. To release it, remove the label, comment `Released by <tool name>` and close the draft PR.
 
 Four items were started by the owner on 2026-12-20, before the rest of this roadmap was reviewed: R-002 (README
 install path and FAQ only), R-007 (cancel and crash-recovery tests), R-009 and R-012. Their PRs will be linked
