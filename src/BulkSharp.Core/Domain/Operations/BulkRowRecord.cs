@@ -25,6 +25,19 @@ public sealed class BulkRowRecord
         StartedAt = DateTime.UtcNow;
     }
 
+    /// <summary>
+    /// Returns the record to <see cref="RowRecordState.Pending"/> when its row was interrupted because the operation
+    /// was cancelled, so the row reads as not processed rather than failed.
+    /// </summary>
+    public void MarkPending()
+    {
+        State = RowRecordState.Pending;
+        StartedAt = null;
+        CompletedAt = null;
+        ErrorType = null;
+        ErrorMessage = null;
+    }
+
     public void MarkCompleted()
     {
         State = RowRecordState.Completed;

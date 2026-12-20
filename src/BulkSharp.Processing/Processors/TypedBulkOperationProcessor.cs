@@ -59,7 +59,8 @@ internal sealed class TypedBulkOperationProcessor<T, TMetadata, TRow>(
                 operation, operationInstance, metadata, validationStream, trackRowData, cancellationToken).ConfigureAwait(false);
         }
 
-        // -- Transition to Running --
+        // -- Transition to Running -- (unless a cancel arrived after the last validation flush)
+        await operationRepository.ThrowIfCancelledAsync(operation).ConfigureAwait(false);
         operation.MarkRunning();
         await operationRepository.UpdateAsync(operation, cancellationToken).ConfigureAwait(false);
         logger.TransitioningToProcessing(operation.Id);
@@ -148,6 +149,12 @@ internal sealed class TypedBulkOperationProcessor<T, TMetadata, TRow>(
 
                 record.MarkCompleted();
             }
+            catch (OperationCanceledException) when (token.IsCancellationRequested)
+            {
+                // Interrupted by a cancel: the row was not processed, it did not fail.
+                record.MarkPending();
+                throw;
+            }
             catch
             {
                 record.MarkFailed("Processing failed", BulkErrorType.Processing);
@@ -199,6 +206,8 @@ internal sealed class TypedBulkOperationProcessor<T, TMetadata, TRow>(
                 await rowRecordRepository.CreateBatchAsync(pendingRecords, cancellationToken).ConfigureAwait(false);
                 pendingRecords.Clear();
 
+                // A cancel saved by another process can't reach our token: look for it at each flush.
+                await operationRepository.ThrowIfCancelledAsync(operation).ConfigureAwait(false);
                 await operationRepository.UpdateAsync(operation, cancellationToken).ConfigureAwait(false);
             }
         }

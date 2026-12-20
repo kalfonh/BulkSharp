@@ -37,7 +37,7 @@ Ranked by value to a production adopter divided by effort. Sizes: **S** ≤ 1 da
 | 7 | R-007 | SQL Server and multi-instance integration tests in CI | M | Correctness, Durability | No | in progress (cancel and crash-recovery tests started 2026-12-20) | [#12](https://github.com/kalfonh/BulkSharp/issues/12), PR pending |
 | 8 | R-008 | Atomic operation claim and status-preserving updates | M | Correctness, Scalability | No | in progress (claimed 2026-12-20) | [#13](https://github.com/kalfonh/BulkSharp/issues/13), [#30](https://github.com/kalfonh/BulkSharp/pull/30) |
 | 9 | R-009 | Supported schema lifecycle: EF migrations and SQL scripts, 0.1 → 0.2 → 0.3 upgrade | M | Data and schema | No | in progress (started 2026-12-20) | [#14](https://github.com/kalfonh/BulkSharp/issues/14), PR pending |
-| 10 | R-010 | Cross-process cancellation | S | Correctness | No | in progress (claimed 2026-12-20) | [#15](https://github.com/kalfonh/BulkSharp/issues/15), PR pending |
+| 10 | R-010 | Cross-process cancellation | S | Correctness | No | in progress (claimed 2026-12-20) | [#15](https://github.com/kalfonh/BulkSharp/issues/15), [#33](https://github.com/kalfonh/BulkSharp/pull/33) |
 | 11 | R-011 | Remove silent caps in signal lookup, row filtering and retry recount | S | Scalability, Correctness | No | proposed | [#16](https://github.com/kalfonh/BulkSharp/issues/16) |
 | 12 | R-012 | Target .NET 10 alongside .NET 8 | M | Packaging, Security | No | in progress (started 2026-12-20 as ".NET 9 and 10"; see ADR 0004 on .NET 9) | [#17](https://github.com/kalfonh/BulkSharp/issues/17), PR pending |
 

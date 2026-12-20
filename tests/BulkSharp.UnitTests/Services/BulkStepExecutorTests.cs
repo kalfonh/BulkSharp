@@ -32,6 +32,30 @@ public class BulkStepExecutorTests
     }
 
     [Fact]
+    public async Task ExecuteStepAsync_WhenOperationIsCancelled_DoesNotRetryAndLeavesTheStepPending()
+    {
+        using var cts = new CancellationTokenSource();
+        var stepMock = new Mock<IBulkStep<TestMetadata, TestRow>>();
+        stepMock.SetupGet(s => s.Name).Returns("TestStep");
+        stepMock.SetupGet(s => s.MaxRetries).Returns(3);
+        stepMock.Setup(s => s.ExecuteAsync(It.IsAny<TestRow>(), It.IsAny<TestMetadata>(), It.IsAny<CancellationToken>()))
+            .Returns(() =>
+            {
+                cts.Cancel();
+                return Task.FromCanceled(cts.Token);
+            });
+        var record = BulkRowRecord.CreateStep(Guid.NewGuid(), 1, null, "TestStep", 0);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            _executor.ExecuteStepAsync(stepMock.Object, new TestRow(), new TestMetadata(), record, _recordManagerMock.Object, cts.Token));
+
+        stepMock.Verify(s => s.ExecuteAsync(It.IsAny<TestRow>(), It.IsAny<TestMetadata>(), It.IsAny<CancellationToken>()), Times.Once);
+        Assert.Equal(RowRecordState.Pending, record.State);
+        Assert.Null(record.ErrorMessage);
+        _recordManagerMock.Verify(m => m.UpdateAsync(record, CancellationToken.None), Times.Once);
+    }
+
+    [Fact]
     public async Task ExecuteStepAsync_SuccessfulExecution_ReturnsCompletedStep()
     {
         var stepMock = new Mock<IBulkStep<TestMetadata, TestRow>>();

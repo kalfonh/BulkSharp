@@ -147,7 +147,7 @@ internal sealed class BulkOperationService(
     public async Task CancelBulkOperationAsync(Guid operationId, CancellationToken cancellationToken = default)
     {
         var operation = await operationRepository.GetByIdAsync(operationId, cancellationToken).ConfigureAwait(false);
-        if (operation?.Status is BulkOperationStatus.Pending or BulkOperationStatus.Running)
+        if (operation?.Status is BulkOperationStatus.Pending or BulkOperationStatus.Validating or BulkOperationStatus.Running)
         {
             operation.MarkCancelled();
             try

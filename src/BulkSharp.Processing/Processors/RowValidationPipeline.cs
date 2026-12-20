@@ -24,6 +24,11 @@ internal sealed class RowValidationPipeline<TMetadata, TRow>(
 
             return null;
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // A cancelled operation is not a validation failure.
+            throw;
+        }
         catch (Exception ex)
         {
             var errorType = ex is BulkValidationException ? BulkErrorType.Validation : BulkErrorType.Processing;

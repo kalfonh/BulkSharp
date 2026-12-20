@@ -17,6 +17,8 @@ stateDiagram-v2
     Running --> Completed : All rows succeeded
     Running --> CompletedWithErrors : Some rows failed
     Running --> Failed : Unrecoverable error
+    Pending --> Cancelled : CancelBulkOperationAsync
+    Validating --> Cancelled : CancelBulkOperationAsync
     Running --> Cancelled : CancelBulkOperationAsync
     CompletedWithErrors --> Retrying : RetryFailedRowsAsync
     Retrying --> Running : Processor resumes
@@ -42,6 +44,7 @@ stateDiagram-v2
 - **Running to CompletedWithErrors**: The processor finishes all rows but at least one row has a Failed or TimedOut state.
 - **CompletedWithErrors to Retrying**: `RetryFailedRowsAsync` snapshots error history, resets failed row records, and re-schedules the operation.
 - **Retrying to Running**: The processor detects the `Retrying` status and enters the retry path, transitioning to `Running` immediately.
+- **Pending, Validating or Running to Cancelled**: `CancelBulkOperationAsync` saves `Cancelled`. A worker in the same process stops at once through its cancellation token. A worker in another process (for example an API host with `AddBulkSharpApi()` and a separate worker) sees the stored status at its next flush and stops: every `FlushBatchSize` rows (default 100) when rows run one at a time, within about one second with `MaxRowConcurrency` above 1, and at the next validation batch while `Validating`. Rows interrupted by the cancel go back to `Pending`; they are not counted as processed or failed.
 
 ---
 
@@ -56,6 +59,7 @@ stateDiagram-v2
     Running --> Completed : Step succeeded
     Running --> Failed : Step exhausted MaxRetries
     Running --> TimedOut : Async step timeout
+    Running --> Pending : Operation cancelled mid-row
     Running --> WaitingForCompletion : Async step (signal/polling)
     WaitingForCompletion --> Completed : Signal received / poll succeeded
     WaitingForCompletion --> Failed : Signal failure / external error

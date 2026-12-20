@@ -36,7 +36,7 @@ public class CancellationUnderLoadTests
             "no rows may be processed once the operation has been cancelled");
     }
 
-    [Fact(Skip = "Known bug: cancelling a parallel operation records in-flight and still-buffered rows as failed rows ('A task was canceled.').")]
+    [Fact]
     public async Task Cancel_RunningParallelOperation_DoesNotRecordCancelledRowsAsFailures()
     {
         await using var host = await TestHost.StartAsync(maxRowConcurrency: 4, workerCount: 1);
@@ -155,7 +155,7 @@ public class CancellationUnderLoadTests
         }
     }
 
-    [Fact(Skip = "Known bug: BulkOperationService.CancelBulkOperationAsync ignores operations in Validating, so the operation runs to Completed.")]
+    [Fact]
     public async Task Cancel_OperationWhileValidating_EndsCancelled()
     {
         await using var host = await TestHost.StartAsync(maxRowConcurrency: 4, workerCount: 1);
