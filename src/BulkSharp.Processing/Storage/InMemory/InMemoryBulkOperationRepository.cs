@@ -9,6 +9,7 @@ namespace BulkSharp.Processing.Storage.InMemory;
 internal sealed class InMemoryBulkOperationRepository : IBulkOperationRepository
 {
     private readonly ConcurrentDictionary<Guid, BulkOperation> _operations = new();
+    private readonly object _claimLock = new();
 
     public Task<BulkOperation> CreateAsync(BulkOperation operation, CancellationToken cancellationToken = default)
     {
@@ -26,6 +27,26 @@ internal sealed class InMemoryBulkOperationRepository : IBulkOperationRepository
     {
         _operations[operation.Id] = operation;
         return Task.FromResult(operation);
+    }
+
+    public Task<bool> TryClaimAsync(
+        Guid id,
+        BulkOperationStatus expectedStatus,
+        BulkOperationStatus newStatus,
+        CancellationToken cancellationToken = default)
+    {
+        if (!BulkOperation.CanTransition(expectedStatus, newStatus))
+            throw new ArgumentException($"Cannot claim an operation by moving it from {expectedStatus} to {newStatus}", nameof(newStatus));
+
+        lock (_claimLock)
+        {
+            if (!_operations.TryGetValue(id, out var operation) || operation.Status != expectedStatus)
+                return Task.FromResult(false);
+
+            operation.Status = newStatus;
+            operation.StartedAt ??= DateTime.UtcNow;
+            return Task.FromResult(true);
+        }
     }
 
     public Task<PagedResult<BulkOperation>> QueryAsync(BulkOperationQuery query, CancellationToken cancellationToken = default)

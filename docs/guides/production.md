@@ -35,7 +35,9 @@ services.AddBulkSharp(builder => builder
 
 ### Optimistic Concurrency
 
-`BulkOperation` uses a `RowVersion` column for optimistic concurrency. The EF repository retries up to 5 times on `DbUpdateConcurrencyException`, merging monotonically-increasing counters (ProcessedRows, SuccessfulRows, FailedRows) from the database on each retry.
+`BulkOperation` uses a `RowVersion` column for optimistic concurrency. The EF repository retries up to 5 times on `DbUpdateConcurrencyException`, merging monotonically-increasing counters (ProcessedRows, SuccessfulRows, FailedRows) from the database on each retry. A status change is never silently replaced by the stored one: if the caller's status cannot follow the stored status (for example a worker still writing `Running` after the operation was cancelled), the repository throws `BulkOperationConflictException` and the worker stops.
+
+A worker claims an operation with a single conditional `UPDATE ... WHERE Id = @id AND Status = 'Pending'`, so when several instances pick up the same `Pending` operation, exactly one processes it and the others skip it.
 
 No configuration is needed. If you see frequent concurrency retries in logs, reduce `MaxRowConcurrency` or increase `FlushBatchSize` to reduce write frequency.
 
@@ -121,7 +123,7 @@ Errors are buffered in memory and flushed to the repository in batches controlle
 ## Scaling Considerations
 
 - **Vertical scaling:** Increase `WorkerCount` and `MaxRowConcurrency` on a single host. Monitor CPU, memory, and database connection usage.
-- **Horizontal scaling:** Run multiple instances with the same database and S3 bucket. Each instance runs its own `ChannelsScheduler`. Use an external queue (e.g., SQS) to distribute work if needed — implement a custom `IBulkScheduler` that reads from the queue.
+- **Horizontal scaling:** Run multiple instances with the same database and S3 bucket. Each instance runs its own `ChannelsScheduler`; the atomic claim makes sure only one of them processes each operation. Use an external queue (e.g., SQS) to distribute work if needed — implement a custom `IBulkScheduler` that reads from the queue.
 - **Large files:** BulkSharp streams files via `IAsyncEnumerable<T>`, keeping memory usage constant regardless of file size. The `MaxFileSizeBytes` option (default: 100 MB) limits upload size.
 
 ## Security

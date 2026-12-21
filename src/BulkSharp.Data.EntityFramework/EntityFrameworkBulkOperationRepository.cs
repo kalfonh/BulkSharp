@@ -36,33 +36,101 @@ internal sealed class EntityFrameworkBulkOperationRepository(
                 if (attempt >= maxRetries - 1)
                     throw;
 
-                // Reload the full entity to merge monotonically-increasing counters.
                 using var reloadContext = await contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
                 var fresh = await reloadContext.BulkOperations
                     .AsNoTracking()
                     .FirstAsync(b => b.Id == bulkOperation.Id, cancellationToken).ConfigureAwait(false);
 
-                // Row counters are monotonically increasing — take max to avoid data loss.
-                bulkOperation.TotalRows = Math.Max(bulkOperation.TotalRows, fresh.TotalRows);
-                bulkOperation.ProcessedRows = Math.Max(bulkOperation.ProcessedRows, fresh.ProcessedRows);
-                bulkOperation.SuccessfulRows = Math.Max(bulkOperation.SuccessfulRows, fresh.SuccessfulRows);
-                bulkOperation.FailedRows = Math.Max(bulkOperation.FailedRows, fresh.FailedRows);
-
-                // Preserve non-counter fields from DB to avoid reverting status transitions
-                // made by other threads (e.g., MarkFailed while a counter flush was in-flight).
-                bulkOperation.Status = fresh.Status;
-                bulkOperation.ErrorMessage = fresh.ErrorMessage;
-                bulkOperation.StartedAt = fresh.StartedAt;
-                bulkOperation.CompletedAt = fresh.CompletedAt;
-                bulkOperation.FileId = fresh.FileId;
-                bulkOperation.FileSize = fresh.FileSize;
-
-                // RowVersion must match DB for the next attempt.
-                bulkOperation.RowVersion = fresh.RowVersion;
+                MergeConcurrentWrite(bulkOperation, fresh);
             }
         }
 
         throw new InvalidOperationException("UpdateAsync failed after all retry attempts.");
+    }
+
+    public async Task<bool> TryClaimAsync(
+        Guid id,
+        BulkOperationStatus expectedStatus,
+        BulkOperationStatus newStatus,
+        CancellationToken cancellationToken = default)
+    {
+        if (!BulkOperation.CanTransition(expectedStatus, newStatus))
+            throw new ArgumentException($"Cannot claim an operation by moving it from {expectedStatus} to {newStatus}", nameof(newStatus));
+
+        using var context = await contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        var now = DateTime.UtcNow;
+
+        if (context.Database.IsRelational())
+        {
+            // One conditional UPDATE: only the caller whose statement changes the row owns the operation.
+            // SQL Server bumps RowVersion, so writers holding the old version get a concurrency conflict.
+            var changed = await context.BulkOperations
+                .Where(b => b.Id == id && b.Status == expectedStatus)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(b => b.Status, newStatus)
+                    .SetProperty(b => b.StartedAt, b => b.StartedAt ?? now), cancellationToken)
+                .ConfigureAwait(false);
+
+            return changed == 1;
+        }
+
+        // Non-relational providers (EF InMemory, used in tests) don't support ExecuteUpdate:
+        // fall back to a tracked compare-and-set guarded by the concurrency token.
+        var operation = await context.BulkOperations
+            .FirstOrDefaultAsync(b => b.Id == id, cancellationToken).ConfigureAwait(false);
+        if (operation is null || operation.Status != expectedStatus)
+            return false;
+
+        operation.Status = newStatus;
+        operation.StartedAt ??= now;
+
+        try
+        {
+            await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            return true;
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Prepares <paramref name="pending"/> for another save attempt after <paramref name="fresh"/> was written by
+    /// someone else. Counters only grow, so the larger value wins. A status change is kept only if the state machine
+    /// allows it from the stored status; otherwise the other writer's status stands and the caller is told.
+    /// </summary>
+    /// <exception cref="Core.Exceptions.BulkOperationConflictException">The caller's status cannot follow the stored one.</exception>
+    internal static void MergeConcurrentWrite(BulkOperation pending, BulkOperation fresh)
+    {
+        var statusChanged = pending.Status != fresh.Status;
+        if (statusChanged && !BulkOperation.CanTransition(fresh.Status, pending.Status))
+            throw new Core.Exceptions.BulkOperationConflictException(pending.Id, pending.Status, fresh.Status);
+
+        // Row counters are monotonically increasing — take max to avoid data loss.
+        pending.TotalRows = Math.Max(pending.TotalRows, fresh.TotalRows);
+        pending.ProcessedRows = Math.Max(pending.ProcessedRows, fresh.ProcessedRows);
+        pending.SuccessfulRows = Math.Max(pending.SuccessfulRows, fresh.SuccessfulRows);
+        pending.FailedRows = Math.Max(pending.FailedRows, fresh.FailedRows);
+
+        if (statusChanged)
+        {
+            // The caller is making a legal transition from the stored status: apply it on top of the stored row.
+            pending.StartedAt ??= fresh.StartedAt;
+        }
+        else
+        {
+            // Same status on both sides: the caller is not transitioning, so keep what the other writer stored.
+            pending.ErrorMessage = fresh.ErrorMessage;
+            pending.StartedAt = fresh.StartedAt;
+            pending.CompletedAt = fresh.CompletedAt;
+        }
+
+        pending.FileId = fresh.FileId;
+        pending.FileSize = fresh.FileSize;
+
+        // RowVersion must match DB for the next attempt.
+        pending.RowVersion = fresh.RowVersion;
     }
 
     public Task<PagedResult<BulkOperation>> QueryAsync(BulkOperationQuery query, CancellationToken cancellationToken = default) =>

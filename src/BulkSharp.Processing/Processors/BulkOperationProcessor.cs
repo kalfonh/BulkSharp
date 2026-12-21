@@ -47,6 +47,30 @@ internal sealed class BulkOperationProcessor(
             return;
         }
 
+        var claimedFromPending = false;
+        if (operation.Status == BulkOperationStatus.Pending)
+        {
+            // Claim atomically: when several instances pick up the same Pending operation, exactly one wins.
+            if (!await operationRepository.TryClaimAsync(operationId, BulkOperationStatus.Pending, BulkOperationStatus.Validating, cancellationToken).ConfigureAwait(false))
+            {
+                logger.OperationClaimedElsewhere(operationId);
+                return;
+            }
+
+            claimedFromPending = true;
+
+            // Re-read so this instance works on the claimed row (status, StartedAt and concurrency token).
+            var claimed = await operationRepository.GetByIdAsync(operationId, CancellationToken.None).ConfigureAwait(false);
+            if (claimed == null)
+            {
+                logger.OperationNotFound(operationId);
+                return;
+            }
+
+            operation = claimed;
+        }
+
+        BulkOperationConflictException? conflict = null;
         try
         {
             var opInfo = operationDiscovery.GetOperation(operation.OperationName);
@@ -55,22 +79,14 @@ internal sealed class BulkOperationProcessor(
                 throw new BulkProcessingException($"Operation '{operation.OperationName}' not found");
             }
 
-            if (operation.Status == BulkOperationStatus.Retrying)
+            using var scope = logger.BeginScope(new Dictionary<string, object>
             {
-                // Retry mode: skip validation, go directly to typed processor
-                using var scope = logger.BeginScope(new Dictionary<string, object>
-                {
-                    ["OperationId"] = operationId,
-                    ["OperationName"] = operation.OperationName
-                });
+                ["OperationId"] = operationId,
+                ["OperationName"] = operation.OperationName
+            });
 
-                await ProcessOperationWithOperation(operation, opInfo, cancellationToken).ConfigureAwait(false);
-            }
-            else
+            if (claimedFromPending)
             {
-                operation.MarkValidating();
-                await operationRepository.UpdateAsync(operation, cancellationToken).ConfigureAwait(false);
-
                 try
                 {
                     await eventDispatcher.DispatchAsync(new BulkOperationStatusChangedEvent
@@ -85,17 +101,19 @@ internal sealed class BulkOperationProcessor(
                 {
                     logger.EventDispatchFailed(ex, operation.Id, nameof(BulkOperationStatusChangedEvent));
                 }
-
-                using var scope = logger.BeginScope(new Dictionary<string, object>
-                {
-                    ["OperationId"] = operationId,
-                    ["OperationName"] = operation.OperationName
-                });
-
-                await ProcessOperationWithOperation(operation, opInfo, cancellationToken).ConfigureAwait(false);
             }
 
+            // Retrying skips validation inside the typed processor.
+            await ProcessOperationWithOperation(operation, opInfo, cancellationToken).ConfigureAwait(false);
+
             operation.MarkCompleted();
+        }
+        catch (BulkOperationConflictException ex) when (ex.OperationId == operationId)
+        {
+            // Another writer (a cancel from another process, a recovery sweep) moved the operation first.
+            // Its status stands; stop here instead of carrying on against a state we no longer own.
+            logger.OperationStatusChangedExternally(operationId, ex.CurrentStatus);
+            conflict = ex;
         }
         catch (OperationCanceledException)
         {
@@ -114,7 +132,16 @@ internal sealed class BulkOperationProcessor(
             // status will be stale in DB but the processor must not crash.
             try
             {
-                await operationRepository.UpdateAsync(operation, CancellationToken.None).ConfigureAwait(false);
+                if (conflict != null)
+                    operation = await PersistCountersOnlyAsync(operation).ConfigureAwait(false);
+                else
+                    await operationRepository.UpdateAsync(operation, CancellationToken.None).ConfigureAwait(false);
+            }
+            catch (BulkOperationConflictException ex) when (ex.OperationId == operationId)
+            {
+                // Our terminal status lost to another writer's (e.g. Completed vs. Cancelled): keep theirs.
+                logger.OperationStatusChangedExternally(operationId, ex.CurrentStatus);
+                operation = await PersistCountersOnlyAsync(operation).ConfigureAwait(false);
             }
             catch (Exception ex)
             {
@@ -132,6 +159,34 @@ internal sealed class BulkOperationProcessor(
             {
                 logger.EventDispatchFailed(ex, operationId, "TerminalEvent");
             }
+        }
+    }
+
+    /// <summary>
+    /// Saves the row counters this instance accumulated without touching the status another writer set.
+    /// Returns the stored operation, so the terminal event reflects what was actually persisted.
+    /// </summary>
+    private async Task<BulkOperation> PersistCountersOnlyAsync(BulkOperation local)
+    {
+        try
+        {
+            var stored = await operationRepository.GetByIdAsync(local.Id, CancellationToken.None).ConfigureAwait(false);
+            if (stored == null)
+                return local;
+
+            if (ReferenceEquals(stored, local))
+                return stored;
+
+            stored.TotalRows = Math.Max(stored.TotalRows, local.TotalRows);
+            stored.ProcessedRows = Math.Max(stored.ProcessedRows, local.ProcessedRows);
+            stored.SuccessfulRows = Math.Max(stored.SuccessfulRows, local.SuccessfulRows);
+            stored.FailedRows = Math.Max(stored.FailedRows, local.FailedRows);
+            return await operationRepository.UpdateAsync(stored, CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            logger.FinalStatePersistFailed(ex, local.Id);
+            return local;
         }
     }
 

@@ -19,6 +19,12 @@ internal static partial class LogMessages
     [LoggerMessage(Level = LogLevel.Warning, Message = "Operation {OperationId} is already running, skipping to prevent double-processing")]
     public static partial void OperationAlreadyRunning(this ILogger logger, Guid operationId);
 
+    [LoggerMessage(Level = LogLevel.Information, Message = "Operation {OperationId} was claimed by another worker, skipping")]
+    public static partial void OperationClaimedElsewhere(this ILogger logger, Guid operationId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Operation {OperationId} was moved to {CurrentStatus} by another writer, stopping")]
+    public static partial void OperationStatusChangedExternally(this ILogger logger, Guid operationId, BulkOperationStatus currentStatus);
+
     [LoggerMessage(Level = LogLevel.Error, Message = "Operation {OperationId} not found")]
     public static partial void OperationNotFound(this ILogger logger, Guid operationId);
 

@@ -73,6 +73,9 @@ internal static partial class LogMessages
     [LoggerMessage(Level = LogLevel.Warning, Message = "Recovering stuck operation {OperationId} (started at {StartedAt})")]
     public static partial void RecoveringStuckOperation(this ILogger logger, Guid operationId, DateTime startedAt);
 
+    [LoggerMessage(Level = LogLevel.Information, Message = "Stuck operation {OperationId} moved to {CurrentStatus} before recovery could fail it, leaving it")]
+    public static partial void StuckOperationAlreadyMoved(this ILogger logger, Guid operationId, BulkOperationStatus currentStatus);
+
     [LoggerMessage(Level = LogLevel.Information, Message = "Recovered {Count} stuck Running operations")]
     public static partial void StuckOperationsRecovered(this ILogger logger, int count);
 

@@ -5,6 +5,7 @@ using BulkSharp.Core.Domain.Events;
 using BulkSharp.Data.EntityFramework;
 using BulkSharp.Processing.Processors;
 using BulkSharp.Processing.Services;
+using BulkSharp.UnitTests.Processors;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -156,6 +157,7 @@ public class FieldLengthLimitTests
         BulkOperationStatus? persistedStatus = null;
         var repository = new Mock<IBulkOperationRepository>();
         repository.Setup(r => r.GetByIdAsync(operation.Id, It.IsAny<CancellationToken>())).ReturnsAsync(operation);
+        repository.SetupClaimFromStoredOperation();
         repository
             .Setup(r => r.UpdateAsync(It.IsAny<BulkOperation>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((BulkOperation op, CancellationToken _) =>
