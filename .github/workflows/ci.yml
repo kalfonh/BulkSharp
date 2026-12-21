@@ -32,10 +32,9 @@ jobs:
             9.0.x
             10.0.x
 
-      # The solution leaves the Aspire AppHost sample out of its build configuration
-      # (its Aspire packages carry advisories the SDK's NuGet audit rejects), so this builds
-      # every other project, for every target framework, and catches projects that are
-      # missing from the solution. Each leg then runs the tests for its own framework.
+      # Builds every project in the solution, the Aspire AppHost sample included, for every
+      # target framework, and catches projects that are missing from the solution. Restore
+      # runs the NuGet audit on all of them. Each leg then runs the tests for its own framework.
       - name: Restore
         run: dotnet restore BulkSharp.sln
 

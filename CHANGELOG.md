@@ -26,18 +26,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `BulkSharpLimits` (`BulkSharp.Core.Constants`): the maximum length of every persisted text
   field. The Entity Framework model, the HTTP API and the operation service all read it
   (R-005)
-- EF Core migrations for the built-in `BulkSharpDbContext`: `InitialCreate` (the 0.1.0
-  schema) and `AddOperationEvents` (the 0.2.0 `BulkOperationEvents` table and
-  `BulkOperations.NotificationOptionsJson` column)
-- `MigrateBulkSharpDatabaseAsync()` on `IServiceProvider` and `BulkSharpDbContext`, which
-  applies pending migrations and adopts databases created by `EnsureCreated`, so a 0.1.0
-  database is upgraded in place
-- SQL scripts in the package's `sql/` folder: an idempotent full schema script and
-  `upgrade-0.1.0-to-0.2.0.sql`
-- Database Setup guide section on upgrading from 0.1.0 to 0.2.0
-- Issue templates for bug reports and feature requests, a pull request template with
-  roadmap and STATUS fields, and Dependabot version updates for NuGet packages and GitHub
-  Actions (R-004)
 - `BulkRowRecordQuery.SignalKeyPrefix` and `BulkRowRecordQuery.MaxPageSize`
 - `IBulkRowRecordRepository.QueryDistinctRowNumbersAsync(BulkRowRecordQuery)` to page the rows that match a filter,
   and `IBulkRowRecordRepository.CountRowsByLatestStepStateAsync(Guid)` to count rows by their latest step state. Both
@@ -58,9 +46,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   NuGet audit reports
 - The Production sample applies migrations at startup instead of dropping and recreating its
   database
-- `dotnet build` and `dotnet test` at the repository root now work on the .NET 8 SDK. The
-  solution leaves the Aspire AppHost sample, which targets `net9.0`, out of its build
-  configuration; build or run that project directly with a newer SDK (R-004)
+- `dotnet build` and `dotnet test` at the repository root build every project, including the
+  Aspire AppHost sample, which now targets `net10.0`; CI builds it on every framework leg (R-004)
 - CI restores, builds and tests `BulkSharp.sln` instead of a hand-kept project list, and
   grants `packages: write` only to the tag-only publish job; pull request builds get read-only
   repository access (R-004)
@@ -75,14 +62,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   accepted
 - `BulkSharpOptions.ServiceName` longer than 200 characters (the `Source` column) now fails
   options validation at startup
-- The Production sample applies migrations at startup instead of dropping and recreating its
-  database
-- `dotnet build` and `dotnet test` at the repository root now work on the .NET 8 SDK. The
-  solution leaves the Aspire AppHost sample, which targets `net9.0`, out of its build
-  configuration; build or run that project directly with a newer SDK (R-004)
-- CI restores, builds and tests `BulkSharp.sln` instead of a hand-kept project list, and
-  grants `packages: write` only to the tag-only publish job; pull request builds get read-only
-  repository access (R-004)
 - Every package version is pinned in `Directory.Packages.props` (Central Package Management);
   `Directory.Build.targets` is gone and project files reference packages without versions. The
   floating `AWSSDK.S3 3.*`, `Microsoft.Extensions.Http.Resilience` and
@@ -149,6 +128,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   first 1000 error records, so at most 1000 failed records were retried. Every failed row is now submitted. The
   eligibility check (`CanRetryAsync`) had the same limit and could report "no retryable failed rows" when the first
   1000 errors were validation failures
+
+### Security
+- The Aspire AppHost sample moves from Aspire 13.1.2 to 13.6.5, past the High
+  `Aspire.Hosting.AppHost` advisory (GHSA-f7vh-h5g3-7jrh) and the Critical
+  `Aspire.Dashboard.Sdk` advisory (GHSA-4g86-54fm-h9h8), and pins `Microsoft.Bcl.Cryptography`
+  10.0.16 over the vulnerable 10.0.14 that Aspire.Hosting.SqlServer brings in
+  (GHSA-jhxf-6qff-p2jg). The sample is not shipped; the packages are unaffected (R-004)
 
 ## [0.2.0] - 2026-08-09
 
