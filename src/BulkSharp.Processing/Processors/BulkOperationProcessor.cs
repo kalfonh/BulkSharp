@@ -112,13 +112,18 @@ internal sealed class BulkOperationProcessor(
         {
             // Another writer (a cancel from another process, a recovery sweep) moved the operation first.
             // Its status stands; stop here instead of carrying on against a state we no longer own.
-            logger.OperationStatusChangedExternally(operationId, ex.CurrentStatus);
+            if (ex.CurrentStatus == BulkOperationStatus.Cancelled)
+                logger.OperationCancelled(operationId);
+            else
+                logger.OperationStatusChangedExternally(operationId, ex.CurrentStatus);
             conflict = ex;
         }
         catch (OperationCanceledException)
         {
             logger.OperationCancelled(operationId);
-            operation.MarkCancelled();
+            // The in-memory store shares the instance, so a cancel from the service may already show here.
+            if (operation.Status != BulkOperationStatus.Cancelled)
+                operation.MarkCancelled();
         }
         catch (Exception ex)
         {

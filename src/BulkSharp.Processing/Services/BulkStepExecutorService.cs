@@ -52,6 +52,13 @@ internal sealed class BulkStepExecutorService : IBulkStepExecutor
 
             record.MarkCompleted();
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // Interrupted by a cancel: the step was not processed, it did not fail.
+            record.MarkPending();
+            await recordManager.UpdateAsync(record, CancellationToken.None).ConfigureAwait(false);
+            throw;
+        }
         catch (BulkStepTimeoutException)
         {
             record.MarkTimedOut(step.Name);
@@ -141,6 +148,11 @@ internal sealed class BulkStepExecutorService : IBulkStepExecutor
 
                 await step.ExecuteAsync(row, metadata, cancellationToken).ConfigureAwait(false);
                 return;
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                // Never retry a cancelled operation.
+                throw;
             }
             catch (Exception ex) when (attempt < step.MaxRetries)
             {

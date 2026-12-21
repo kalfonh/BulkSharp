@@ -4,7 +4,7 @@
 
 ### Can I pause or cancel a running operation?
 
-You can cancel, but not pause. Cancel a `Pending` or `Running` operation with the REST API:
+You can cancel, but not pause. Cancel a `Pending`, `Validating` or `Running` operation with the REST API:
 
 ```http
 POST /api/bulks/{id}/cancel
@@ -16,9 +16,9 @@ or from code:
 await bulkOperationService.CancelBulkOperationAsync(operationId);
 ```
 
-The operation is marked `Cancelled`. If it has not started yet, the scheduler skips it. If it is running in the same process, the scheduler cancels its token and processing stops; rows already processed stay processed. Cancelling an operation in any other state does nothing.
+The operation is marked `Cancelled`. If it has not started yet, the scheduler skips it. If it is running in the same process, the scheduler cancels its token and processing stops at once. Rows already processed stay processed; rows interrupted by the cancel are left `Pending`, not failed. Cancelling an operation in any other state does nothing.
 
-Cancellation is signalled in-process only. When the API and the Worker run as separate processes, the request marks the operation `Cancelled` in the database, but a Worker that is already processing it is not interrupted.
+When the API and the Worker run as separate processes, the request marks the operation `Cancelled` in the database and the Worker sees it at its next flush: every `FlushBatchSize` rows (default 100) when rows run one at a time, within about one second with `MaxRowConcurrency` above 1, and at the next validation batch while `Validating`.
 
 ### Can I re-process failed rows?
 
