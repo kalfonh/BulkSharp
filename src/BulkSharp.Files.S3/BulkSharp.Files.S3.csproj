@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFrameworks>$(BulkSharpTargetFrameworks)</TargetFrameworks>
     <PackageId>BulkSharp.Files.S3</PackageId>
     <Description>Amazon S3 file storage provider for BulkSharp bulk data processing library.</Description>
     <PackageTags>bulk;operations;aws;s3;storage</PackageTags>

@@ -13,18 +13,29 @@ permissions:
   contents: read
 
 jobs:
-  build-test:
+  build-test-framework:
+    name: build-test (${{ matrix.framework }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # Keep in sync with BulkSharpTargetFrameworks in Directory.Build.props.
+        framework: [net8.0, net9.0, net10.0]
     steps:
       - uses: actions/checkout@v4
 
+      # SDK 10 builds every target (global.json); the 8.0 and 9.0 runtimes run the older tests.
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 8.0.x
+          dotnet-version: |
+            8.0.x
+            9.0.x
+            10.0.x
 
       # The solution leaves the Aspire AppHost sample out of its build configuration
-      # (it targets net9.0 and needs a newer SDK), so this builds every other project
-      # on the .NET 8 SDK and catches projects that are missing from the solution.
+      # (its Aspire packages carry advisories the SDK's NuGet audit rejects), so this builds
+      # every other project, for every target framework, and catches projects that are
+      # missing from the solution. Each leg then runs the tests for its own framework.
       - name: Restore
         run: dotnet restore BulkSharp.sln
 
@@ -32,7 +43,17 @@ jobs:
         run: dotnet build BulkSharp.sln -c Release --no-restore
 
       - name: Test
-        run: dotnet test BulkSharp.sln -c Release --no-build
+        run: dotnet test BulkSharp.sln -c Release --no-build -f ${{ matrix.framework }}
+
+  # The main branch ruleset requires a check named "build-test". This job reports one result
+  # for the whole framework matrix, so adding or removing a framework doesn't change the rule.
+  build-test:
+    if: always()
+    needs: build-test-framework
+    runs-on: ubuntu-latest
+    steps:
+      - name: All frameworks passed
+        run: test "${{ needs.build-test-framework.result }}" = "success"
 
   pack-and-validate:
     runs-on: ubuntu-latest
@@ -42,7 +63,7 @@ jobs:
 
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 8.0.x
+          dotnet-version: 10.0.x
 
       - name: Restore library projects
         run: |
@@ -107,7 +128,7 @@ jobs:
     steps:
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 8.0.x
+          dotnet-version: 10.0.x
 
       - uses: actions/download-artifact@v4
         with:
