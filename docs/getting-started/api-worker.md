@@ -512,7 +512,7 @@ To cancel a running operation, POST to the API and have the Worker check the ope
 curl -X POST http://localhost:5000/api/bulks/{id}/cancel
 ```
 
-Since the API uses `AddBulkSharpApi()` with `NullBulkScheduler`, the cancel call updates the operation status in the database. The Worker's `ChannelsScheduler` detects the cancellation on its next status check.
+Since the API uses `AddBulkSharpApi()` with `NullBulkScheduler`, the cancel call only updates the operation status in the database. The Worker re-reads the status each time it flushes progress and stops when it sees `Cancelled`: every `FlushBatchSize` rows (default 100) when rows run one at a time, within about one second with `MaxRowConcurrency` above 1, and at the next validation batch if the operation is still `Validating`. Rows interrupted by the cancel are left `Pending`, not failed.
 
 ## Next Steps
 

@@ -18,6 +18,27 @@ public class RowValidationPipelineTests
     }
 
     [Fact]
+    public async Task ValidateRowAsync_WhenOperationIsCancelled_ThrowsInsteadOfReportingARowError()
+    {
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+        var pipeline = CreatePipeline();
+        var operation = new Mock<IBulkOperationBase<ValidationPipelineMetadata, ValidationPipelineRow>>();
+        operation
+            .Setup(o => o.ValidateRowAsync(It.IsAny<ValidationPipelineRow>(), It.IsAny<ValidationPipelineMetadata>(), It.IsAny<CancellationToken>()))
+            .Returns((ValidationPipelineRow _, ValidationPipelineMetadata _, CancellationToken ct) => Task.Delay(1000, ct));
+
+        var act = () => pipeline.ValidateRowAsync(
+            new ValidationPipelineRow(),
+            new ValidationPipelineMetadata(),
+            operation.Object,
+            RowNumber,
+            cts.Token);
+
+        await act.Should().ThrowAsync<OperationCanceledException>();
+    }
+
+    [Fact]
     public async Task ValidateRowAsync_NoValidatorsAndOperationPasses_ReturnsNull()
     {
         var pipeline = CreatePipeline();

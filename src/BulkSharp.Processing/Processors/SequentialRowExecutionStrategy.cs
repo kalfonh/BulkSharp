@@ -20,52 +20,72 @@ internal sealed class SequentialRowExecutionStrategy(
         List<BulkRowRecord> pendingRecordUpdates = [];
         var rowNumber = 0;
 
-        await foreach (var row in rows.WithCancellation(cancellationToken).ConfigureAwait(false))
+        try
         {
-            rowNumber++;
-
-            if (skipRowIndexes?.Contains(rowNumber) == true)
-                continue;
-
-            // Retrieve the validation-phase record and mark it as processing
-            var validationRecord = await rowRecordRepository.GetByOperationRowStepAsync(operation.Id, rowNumber, -1, cancellationToken).ConfigureAwait(false);
-            if (validationRecord != null)
+            await foreach (var row in rows.WithCancellation(cancellationToken).ConfigureAwait(false))
             {
-                validationRecord.MarkRunning();
-                pendingRecordUpdates.Add(validationRecord);
-            }
+                rowNumber++;
 
-            try
-            {
-                await executeRow(row, metadata, rowNumber, cancellationToken).ConfigureAwait(false);
-                operation.RecordRowResult(true);
+                if (skipRowIndexes?.Contains(rowNumber) == true)
+                    continue;
 
+                // Retrieve the validation-phase record and mark it as processing
+                var validationRecord = await rowRecordRepository.GetByOperationRowStepAsync(operation.Id, rowNumber, -1, cancellationToken).ConfigureAwait(false);
                 if (validationRecord != null)
                 {
-                    validationRecord.MarkCompleted();
+                    validationRecord.MarkRunning();
+                    pendingRecordUpdates.Add(validationRecord);
                 }
-            }
-            catch (Exception ex)
-            {
-                operation.RecordRowResult(false);
 
-                if (validationRecord != null)
+                try
                 {
-                    validationRecord.MarkFailed(ex.Message, BulkErrorType.Processing);
-                }
-            }
+                    await executeRow(row, metadata, rowNumber, cancellationToken).ConfigureAwait(false);
+                    operation.RecordRowResult(true);
 
-            if (rowNumber % options.Value.FlushBatchSize == 0)
-            {
-                if (pendingRecordUpdates.Count > 0)
+                    if (validationRecord != null)
+                    {
+                        validationRecord.MarkCompleted();
+                    }
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
                 {
-                    await rowRecordRepository.UpdateBatchAsync(pendingRecordUpdates, cancellationToken).ConfigureAwait(false);
-                    pendingRecordUpdates.Clear();
+                    // Interrupted by a cancel: the row was not processed, it did not fail.
+                    validationRecord?.MarkPending();
+                    throw;
+                }
+                catch (Exception ex)
+                {
+                    operation.RecordRowResult(false);
+
+                    if (validationRecord != null)
+                    {
+                        validationRecord.MarkFailed(ex.Message, BulkErrorType.Processing);
+                    }
                 }
 
-                await rowRecordFlushService.FlushAsync(cancellationToken).ConfigureAwait(false);
-                await operationRepository.UpdateAsync(operation, cancellationToken).ConfigureAwait(false);
+                if (rowNumber % options.Value.FlushBatchSize == 0)
+                {
+                    if (pendingRecordUpdates.Count > 0)
+                    {
+                        await rowRecordRepository.UpdateBatchAsync(pendingRecordUpdates, cancellationToken).ConfigureAwait(false);
+                        pendingRecordUpdates.Clear();
+                    }
+
+                    await rowRecordFlushService.FlushAsync(cancellationToken).ConfigureAwait(false);
+
+                    // A cancel saved by another process can't reach our token: look for it at each flush.
+                    await operationRepository.ThrowIfCancelledAsync(operation).ConfigureAwait(false);
+                    await operationRepository.UpdateAsync(operation, cancellationToken).ConfigureAwait(false);
+                }
             }
+        }
+        catch (OperationCanceledException)
+        {
+            // Persist what this batch did before the cancel; the token is already cancelled.
+            if (pendingRecordUpdates.Count > 0)
+                await rowRecordRepository.UpdateBatchAsync(pendingRecordUpdates, CancellationToken.None).ConfigureAwait(false);
+            await rowRecordFlushService.FlushAsync(CancellationToken.None).ConfigureAwait(false);
+            throw;
         }
 
         // Final flush

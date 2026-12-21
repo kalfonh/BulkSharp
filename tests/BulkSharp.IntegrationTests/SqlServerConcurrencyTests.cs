@@ -5,6 +5,16 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BulkSharp.IntegrationTests;
 
+/// <summary>The theory form of <see cref="SqlServerFactAttribute"/>.</summary>
+public sealed class SqlServerTheoryAttribute : TheoryAttribute
+{
+    public SqlServerTheoryAttribute()
+    {
+        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(SqlServerFactAttribute.ConnectionStringVariable)))
+            Skip = $"Set {SqlServerFactAttribute.ConnectionStringVariable} to a SQL Server connection string to run SQL Server tests.";
+    }
+}
+
 /// <summary>
 /// Several BulkSharp instances (separate service providers) sharing one SQL Server database and one file folder,
 /// as in a scaled-out deployment. Runs only when <c>BULKSHARP_TEST_SQLSERVER</c> is set; each test class instance
@@ -130,18 +140,66 @@ public sealed class SqlServerConcurrencyTests : IAsyncLifetime
         (await workerRepository.GetByIdAsync(id))!.Status.Should().Be(BulkOperationStatus.Cancelled);
     }
 
-    private ServiceProvider NewInstance()
+    private ServiceProvider NewInstance(int maxRowConcurrency = 1, int flushBatchSize = 100)
     {
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddBulkSharp(builder => builder
             .UseFileStorage(fs => fs.UseFileSystem(o => o.BasePath = _fileRoot))
             .UseMetadataStorage(ms => ms.UseSqlServer(o => o.ConnectionString = _connectionString)));
+        services.Configure<BulkSharpOptions>(o =>
+        {
+            o.MaxRowConcurrency = maxRowConcurrency;
+            o.FlushBatchSize = flushBatchSize;
+        });
         services.AddSingleton<IBulkScheduler, NoopScheduler>();
         services.AddScoped<SqlRaceOperation>();
         var provider = services.BuildServiceProvider();
         _instances.Add(provider);
         return provider;
+    }
+
+    [SqlServerTheory]
+    [InlineData(1)]
+    [InlineData(4)]
+    public async Task CancelFromAnotherInstance_StopsTheWorkerAndLeavesNoFailedOrRunningRows(int maxRowConcurrency)
+    {
+        // Phase 2 repro R3: before R-010 the worker ran every row after a cancel saved by another instance.
+        const int rows = 1000;
+        var worker = NewInstance(maxRowConcurrency, flushBatchSize: 20);
+        var api = NewInstance();
+        var service = api.GetRequiredService<IBulkOperationService>();
+        var calls = new ConcurrentDictionary<string, int>();
+        SqlRaceOperation.Calls = calls;
+        SqlRaceOperation.DelayMs = 20;
+        try
+        {
+            var id = await CreateAsync(service, rows, prefix: $"x{maxRowConcurrency}-");
+
+            using var scope = worker.CreateScope();
+            var run = Task.Run(() => scope.ServiceProvider.GetRequiredService<IBulkOperationProcessor>().ProcessOperationAsync(id));
+            var deadline = DateTime.UtcNow.AddSeconds(20);
+            while (calls.Count < 30 && DateTime.UtcNow < deadline)
+                await Task.Delay(10);
+
+            await service.CancelBulkOperationAsync(id);
+            await run.WaitAsync(TimeSpan.FromSeconds(30));
+
+            var operation = await service.GetBulkOperationAsync(id);
+            operation!.Status.Should().Be(BulkOperationStatus.Cancelled);
+            calls.Count.Should().BeLessThan(rows / 2, "the worker must stop at its next flush instead of running every row");
+            operation.FailedRows.Should().Be(0);
+
+            foreach (var state in new[] { RowRecordState.Failed, RowRecordState.Running })
+            {
+                var records = await service.QueryBulkRowRecordsAsync(new BulkSharp.Core.Domain.Queries.BulkRowRecordQuery { OperationId = id, State = state, PageSize = 1 });
+                records.TotalCount.Should().Be(0, $"no row record may be left {state} after a cancel");
+            }
+        }
+        finally
+        {
+            SqlRaceOperation.DelayMs = 2;
+        }
     }
 
     private static Task<Guid> CreateAsync(IBulkOperationService service, int rows, string prefix)
@@ -177,6 +235,7 @@ public class SqlRaceOperation : IBulkRowOperation<SqlRaceMetadata, SqlRaceRow>
     public const string Name = "sql-race";
 
     internal static ConcurrentDictionary<string, int> Calls { get; set; } = new();
+    internal static int DelayMs { get; set; } = 2;
 
     public Task ValidateMetadataAsync(SqlRaceMetadata metadata, CancellationToken cancellationToken = default) => Task.CompletedTask;
 
@@ -185,6 +244,6 @@ public class SqlRaceOperation : IBulkRowOperation<SqlRaceMetadata, SqlRaceRow>
     public async Task ProcessRowAsync(SqlRaceRow row, SqlRaceMetadata metadata, CancellationToken cancellationToken = default)
     {
         Calls.AddOrUpdate(row.Name, 1, (_, count) => count + 1);
-        await Task.Delay(2, cancellationToken);
+        await Task.Delay(DelayMs, cancellationToken);
     }
 }

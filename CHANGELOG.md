@@ -49,6 +49,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and is not atomic across processes; override it if several workers share your store
 - `BulkOperation.CanTransition(from, to)`, the state machine's allowed transitions
 - `BulkOperationConflictException`
+- `BulkRowRecord.MarkPending()`, used for rows interrupted by a cancel
 ### Changed
 - Building the repository requires the .NET 10 SDK (`global.json`)
 - `BulkSharp.Data.EntityFramework` on `net8.0` now depends on EF Core 8.0.34 (was 8.0.0),
@@ -106,6 +107,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `BulkOperationConflictException`; the processor then stops and keeps the other writer's
   status, saving only its row counters. A worker writing to an operation that another process
   cancelled now stops at its next progress write instead of running every row
+- A cancel saved by another process now stops the worker: it re-reads the status at each flush
+  (every `FlushBatchSize` rows sequentially, about every second in parallel mode, and at each
+  validation batch) and stops when it sees `Cancelled` (R-010, #15)
+- `CancelBulkOperationAsync` now cancels operations that are still `Validating`
+- Rows interrupted by a cancel are no longer recorded as failed ("A task was canceled.") or
+  counted in `FailedRows`; their row records go back to `Pending`. Steps are no longer retried
+  after the operation is cancelled
+- In parallel mode, a row record written by a periodic flush while its row was still running
+  could stay `Running` after the row finished; it is now written again with its final state
 - Gateway: write requests (`POST`, `PUT`, `PATCH`, `DELETE`) to a backend are no longer
   retried. Before, one `POST /api/bulks` could reach a backend three times after transient
   failures and create duplicate operations. Safe methods are still retried (R-006)
