@@ -1,6 +1,6 @@
 # BulkSharp
 
-Production-grade .NET 8 library for defining, executing, and tracking bulk data operations from CSV/JSON files.
+Production-grade .NET library (targets .NET 8, 9 and 10) for defining, executing, and tracking bulk data operations from CSV/JSON files.
 
 ## Quick Start
 

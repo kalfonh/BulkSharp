@@ -14,7 +14,7 @@ namespace BulkSharp.UnitTests.Storage;
 /// tests in BulkSharp.IntegrationTests.
 /// </summary>
 [Trait("Category", "Unit")]
-public class BulkSharpMigrationsTests
+public partial class BulkSharpMigrationsTests
 {
     private static BulkSharpDbContext CreateSqlServerContext() =>
         new(new DbContextOptionsBuilder<BulkSharpDbContext>()
@@ -101,8 +101,22 @@ public class BulkSharpMigrationsTests
 
     private sealed class DerivedContext(DbContextOptions<DerivedContext> options) : BulkSharpDbContext(options);
 
-    private static string Normalize(string sql) =>
-        sql.TrimStart('\uFEFF').Replace("\r\n", "\n", StringComparison.Ordinal).Trim();
+    // The package targets several EF Core majors but ships one script. The generators emit the same
+    // statements and differ only in batching: where GO separators fall, whether each migration gets its
+    // own transaction (EF 9 wraps them all in one), and the EF version recorded in __EFMigrationsHistory.
+    // Compare the statements without those.
+    private static string Normalize(string sql)
+    {
+        var lines = sql.TrimStart('\uFEFF')
+            .Replace("\r\n", "\n", StringComparison.Ordinal)
+            .Split('\n')
+            .Where(line => line.Trim() is { Length: > 0 } and not ("GO" or "COMMIT;" or "BEGIN TRANSACTION;"))
+            .Select(line => ProductVersionLiteral().Replace(line, "N'<ef-version>')"));
+        return string.Join('\n', lines);
+    }
+
+    [GeneratedRegex(@"N'\d+\.\d+\.\d+'\)")]
+    private static partial Regex ProductVersionLiteral();
 
     private static string FindRepositoryRoot()
     {

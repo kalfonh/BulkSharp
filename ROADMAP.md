@@ -35,11 +35,11 @@ Ranked by value to a production adopter divided by effort. Sizes: **S** ≤ 1 da
 | 5 | R-005 | Align field lengths and truncate stored error messages | S | Correctness, Durability | No | done | [#10](https://github.com/kalfonh/BulkSharp/issues/10), [#23](https://github.com/kalfonh/BulkSharp/pull/23) |
 | 6 | R-006 | Gateway: stop retrying non-idempotent requests, honour its resilience options | S | Security, Correctness | No | done | [#11](https://github.com/kalfonh/BulkSharp/issues/11), [#34](https://github.com/kalfonh/BulkSharp/pull/34) |
 | 7 | R-007 | SQL Server and multi-instance integration tests in CI | M | Correctness, Durability | No | in progress (cancel and crash-recovery tests started 2026-12-20) | [#12](https://github.com/kalfonh/BulkSharp/issues/12), PR pending |
-| 8 | R-008 | Atomic operation claim and status-preserving updates | M | Correctness, Scalability | No | in progress (claimed 2026-12-20) | [#13](https://github.com/kalfonh/BulkSharp/issues/13), [#30](https://github.com/kalfonh/BulkSharp/pull/30) |
+| 8 | R-008 | Atomic operation claim and status-preserving updates | M | Correctness, Scalability | No | done | [#13](https://github.com/kalfonh/BulkSharp/issues/13), [#30](https://github.com/kalfonh/BulkSharp/pull/30) |
 | 9 | R-009 | Supported schema lifecycle: EF migrations and SQL scripts, 0.1 → 0.2 → 0.3 upgrade | M | Data and schema | No | in progress (started 2026-12-20) | [#14](https://github.com/kalfonh/BulkSharp/issues/14), PR pending |
 | 10 | R-010 | Cross-process cancellation | S | Correctness | No | in progress (claimed 2026-12-20) | [#15](https://github.com/kalfonh/BulkSharp/issues/15), [#33](https://github.com/kalfonh/BulkSharp/pull/33) |
 | 11 | R-011 | Remove silent caps in signal lookup, row filtering and retry recount | S | Scalability, Correctness | No | done | [#16](https://github.com/kalfonh/BulkSharp/issues/16), [#24](https://github.com/kalfonh/BulkSharp/pull/24) |
-| 12 | R-012 | Target .NET 9 and .NET 10 alongside .NET 8 | M | Packaging, Security | No | in progress (owner chose net8.0 + net9.0 + net10.0; see ADR 0004) | [#17](https://github.com/kalfonh/BulkSharp/issues/17), PR pending |
+| 12 | R-012 | Target .NET 9 and .NET 10 alongside .NET 8 | M | Packaging, Security | No | done (owner chose net8.0 + net9.0 + net10.0; see ADR 0004) | [#17](https://github.com/kalfonh/BulkSharp/issues/17), [#26](https://github.com/kalfonh/BulkSharp/pull/26) |
 
 ### Next (0.4.0: survives deploys and scales out)
 
@@ -193,7 +193,7 @@ Evidence links: "STATUS" = [scorecard](docs/project/STATUS.md#scorecard), "Rn" =
 - **Problem:** `net8.0` is the only target and left support on 2026-11-10. Moves Packaging, Security.
 - **Evidence:** STATUS "At a glance"; every `src/*/*.csproj`.
 - **Scope:** all `src` projects (`TargetFrameworks`), tests run on both, CI SDK matrix, `global.json`, dependency versions per TFM. Not breaking.
-- **Owner decision (2026-12-20):** target `net8.0;net9.0;net10.0`; pin SDK 10. Under SDK 10 the net8.0 build resolves EF Core 8.0.34, which clears the High SqlClient and Caching.Memory advisories (reported by the R-012 work).
+- **Owner decision (2026-12-20):** target `net8.0;net9.0;net10.0`; pin SDK 10. Under SDK 10 the net8.0 build resolves EF Core 8.0.34, which clears the High SqlClient and Caching.Memory advisories (reported by the R-012 work). Done in [#26](https://github.com/kalfonh/BulkSharp/pull/26).
 - **Original approach:** multi-target `net8.0;net10.0` in 0.3 so current users can move at their pace; drop `net8.0` in the first release after 1.0 or by 0.5, whichever is first. See [ADR 0004](docs/project/decisions/0004-target-frameworks.md). Rejected: `net10.0` only now (strands users mid-migration); adding `net11.0` (STS, add when a feature needs it).
 - **Size:** M, 2 PRs. **Risk:** medium (dependency matrix). **Test:** full suite on both TFMs.
 - **Value:** everyone.

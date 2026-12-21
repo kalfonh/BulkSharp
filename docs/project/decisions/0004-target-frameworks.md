@@ -15,8 +15,8 @@ Adopters on .NET 8 still exist and need time to move.
 
 The owner chose to target **`net8.0;net9.0;net10.0`** in 0.3.0, knowingly including two runtimes that are past end
 of support, so that adopters on either can upgrade BulkSharp without first moving runtime. The drop rule below still
-applies: `net8.0` and `net9.0` leave in 0.5.0 or the first release after 1.0, whichever is first. The original
-proposal follows for the record.
+applies: `net8.0` and `net9.0` leave in 0.5.0 or the first release after 1.0, whichever is first. Implemented in
+[#26](https://github.com/kalfonh/BulkSharp/pull/26). The original proposal follows for the record.
 
 ## Proposed decision (superseded where it differs from the owner decision)
 

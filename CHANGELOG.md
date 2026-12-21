@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- `net9.0` and `net10.0` targets for every package, alongside `net8.0`. Each target depends on
+  the matching major release of `Microsoft.Extensions.*` and EF Core
+- CI builds and tests each target framework in its own job
 - EF Core migrations for the built-in `BulkSharpDbContext`: `InitialCreate` (the 0.1.0
   schema) and `AddOperationEvents` (the 0.2.0 `BulkOperationEvents` table and
   `BulkOperations.NotificationOptionsJson` column)
@@ -48,6 +51,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `BulkOperationConflictException`
 - `BulkRowRecord.MarkPending()`, used for rows interrupted by a cancel
 ### Changed
+- Building the repository requires the .NET 10 SDK (`global.json`)
+- `BulkSharp.Data.EntityFramework` on `net8.0` now depends on EF Core 8.0.34 (was 8.0.0),
+  which drops the High-severity `Microsoft.Data.SqlClient` 5.1.1 and
+  `Microsoft.Extensions.Caching.Memory` 8.0.0 advisories that the .NET 10 SDK's transitive
+  NuGet audit reports
 - The Production sample applies migrations at startup instead of dropping and recreating its
   database
 - `dotnet build` and `dotnet test` at the repository root now work on the .NET 8 SDK. The
