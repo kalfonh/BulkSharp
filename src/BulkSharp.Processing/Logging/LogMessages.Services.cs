@@ -16,6 +16,9 @@ internal static partial class LogMessages
     [LoggerMessage(Level = LogLevel.Information, Message = "Created bulk operation {OperationId}")]
     public static partial void CreatedBulkOperation(this ILogger logger, Guid operationId);
 
+    [LoggerMessage(Level = LogLevel.Information, Message = "Cancel of operation {OperationId} ignored: it was already moved to {CurrentStatus}")]
+    public static partial void CancelIgnoredOperationAlreadyFinished(this ILogger logger, Guid operationId, BulkOperationStatus currentStatus);
+
     // ── BulkRetryService ───────────────────────────────────────────────
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Retry submitted for operation {OperationId}: {RowCount} rows")]

@@ -22,6 +22,7 @@ public class CancellationHandlingTests
         _loggerMock = new Mock<ILogger<BulkOperationProcessor>>();
         _loggerMock.Setup(x => x.IsEnabled(It.IsAny<LogLevel>())).Returns(true);
         _serviceProviderMock = new Mock<IServiceProvider>();
+        _operationRepositoryMock.SetupClaimFromStoredOperation();
 
         _processor = new BulkOperationProcessor(
             _operationRepositoryMock.Object,

@@ -9,6 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Moq;
 using Xunit;
+using BulkSharp.UnitTests.Processors;
 
 namespace BulkSharp.UnitTests;
 
@@ -30,6 +31,9 @@ public class BulkOperationProcessorTests
         _loggerMock = new Mock<ILogger<BulkOperationProcessor>>();
         _loggerMock.Setup(x => x.IsEnabled(It.IsAny<LogLevel>())).Returns(true);
         _serviceProviderMock = new Mock<IServiceProvider>();
+
+        // Default: this instance wins the claim, which moves the stored operation to the new status.
+        _operationRepositoryMock.SetupClaimFromStoredOperation();
 
         _processor = new BulkOperationProcessor(
             _operationRepositoryMock.Object,
@@ -246,6 +250,104 @@ public class BulkOperationProcessorTests
                 It.Is<BulkOperation>(op => op.Status == BulkOperationStatus.Failed),
                 It.IsAny<CancellationToken>()),
             Times.AtLeastOnce);
+    }
+
+    [Fact]
+    public async Task ProcessOperationAsync_WhenClaimIsLost_DoesNotProcessOrWrite()
+    {
+        var operation = new BulkOperation
+        {
+            Id = Guid.NewGuid(),
+            OperationName = "TestOperation",
+            Status = BulkOperationStatus.Pending
+        };
+
+        _operationRepositoryMock.Setup(x => x.GetByIdAsync(operation.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(operation);
+        _operationRepositoryMock
+            .Setup(x => x.TryClaimAsync(operation.Id, BulkOperationStatus.Pending, BulkOperationStatus.Validating, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
+
+        await _processor.ProcessOperationAsync(operation.Id);
+
+        _operationDiscoveryMock.Verify(x => x.GetOperation(It.IsAny<string>()), Times.Never);
+        _operationRepositoryMock.Verify(
+            x => x.UpdateAsync(It.IsAny<BulkOperation>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+        _eventDispatcherMock.Verify(
+            x => x.DispatchAsync(It.IsAny<BulkSharp.Core.Domain.Events.BulkOperationEvent>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+        operation.Status.Should().Be(BulkOperationStatus.Pending);
+    }
+
+    [Fact]
+    public async Task ProcessOperationAsync_ClaimsPendingOperationAsValidating()
+    {
+        var operation = new BulkOperation
+        {
+            Id = Guid.NewGuid(),
+            OperationName = "TestOperation",
+            Status = BulkOperationStatus.Pending
+        };
+
+        _operationRepositoryMock.Setup(x => x.GetByIdAsync(operation.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(operation);
+        _operationDiscoveryMock.Setup(x => x.GetOperation("TestOperation"))
+            .Returns((BulkSharp.Core.Domain.Discovery.BulkOperationInfo?)null);
+
+        await _processor.ProcessOperationAsync(operation.Id);
+
+        _operationRepositoryMock.Verify(
+            x => x.TryClaimAsync(operation.Id, BulkOperationStatus.Pending, BulkOperationStatus.Validating, It.IsAny<CancellationToken>()),
+            Times.Once);
+        operation.StartedAt.Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task ProcessOperationAsync_WhenAnotherWriterChangesStatus_KeepsTheirStatus()
+    {
+        var operationId = Guid.NewGuid();
+        var stored = new BulkOperation
+        {
+            Id = operationId,
+            OperationName = "TestOperation",
+            Status = BulkOperationStatus.Cancelled,
+            ProcessedRows = 10,
+            SuccessfulRows = 10
+        };
+
+        // The processor reads the operation (Retrying here, to skip the claim), then a write conflicts with a cancel.
+        var reads = 0;
+        _operationRepositoryMock.Setup(x => x.GetByIdAsync(operationId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => reads++ == 0
+                ? new BulkOperation { Id = operationId, OperationName = "TestOperation", Status = BulkOperationStatus.Retrying }
+                : stored);
+        _operationDiscoveryMock.Setup(x => x.GetOperation("TestOperation"))
+            .Returns(new BulkSharp.Core.Domain.Discovery.BulkOperationInfo
+            {
+                Name = "TestOperation",
+                OperationType = typeof(TestOperation),
+                MetadataType = typeof(TestMetadata),
+                RowType = typeof(TestRow)
+            });
+        _serviceProviderMock.Setup(x => x.GetService(typeof(TestOperation)))
+            .Throws(new BulkSharp.Core.Exceptions.BulkOperationConflictException(operationId, BulkOperationStatus.Running, BulkOperationStatus.Cancelled));
+
+        BulkOperation? saved = null;
+        _operationRepositoryMock.Setup(x => x.UpdateAsync(It.IsAny<BulkOperation>(), It.IsAny<CancellationToken>()))
+            .Callback((BulkOperation op, CancellationToken _) => saved = op)
+            .ReturnsAsync((BulkOperation op, CancellationToken _) => op);
+
+        await _processor.ProcessOperationAsync(operationId);
+
+        saved.Should().BeSameAs(stored, "only the stored row may be written back, with counters merged");
+        saved!.Status.Should().Be(BulkOperationStatus.Cancelled);
+        _eventDispatcherMock.Verify(
+            x => x.DispatchAsync(It.IsAny<BulkSharp.Core.Domain.Events.BulkOperationFailedEvent>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+        _eventDispatcherMock.Verify(
+            x => x.DispatchAsync(It.IsAny<BulkSharp.Core.Domain.Events.BulkOperationCompletedEvent>(), It.IsAny<CancellationToken>()),
+            Times.Never);
     }
 
     // Test types for processor dispatch

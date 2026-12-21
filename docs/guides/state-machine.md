@@ -37,7 +37,7 @@ stateDiagram-v2
 
 ### Key Transitions
 
-- **Pending to Validating**: The scheduler worker dequeues the operation and the processor begins the validation phase.
+- **Pending to Validating**: The scheduler worker dequeues the operation and the processor claims it with `IBulkOperationRepository.TryClaimAsync`, an atomic compare-and-set on the status. If several workers dequeue the same operation, only the one whose claim succeeds processes it; the others skip it. `BulkOperation.CanTransition(from, to)` reports which transitions the state machine allows.
 - **Validating to Running**: After all rows are streamed and validated, the processor transitions to the processing phase.
 - **Running to CompletedWithErrors**: The processor finishes all rows but at least one row has a Failed or TimedOut state.
 - **CompletedWithErrors to Retrying**: `RetryFailedRowsAsync` snapshots error history, resets failed row records, and re-schedules the operation.

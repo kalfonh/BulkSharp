@@ -312,8 +312,16 @@ internal sealed class ChannelsScheduler : IBulkScheduler, IHostedService, IAsync
                     _logger.RecoveringStuckOperation(operation.Id, operation.StartedAt.Value);
 
                     operation.MarkFailed("Operation was stuck in Running state — recovered by scheduler after timeout");
-                    await repository.UpdateAsync(operation, cancellationToken).ConfigureAwait(false);
-                    recoveredCount++;
+                    try
+                    {
+                        await repository.UpdateAsync(operation, cancellationToken).ConfigureAwait(false);
+                        recoveredCount++;
+                    }
+                    catch (BulkOperationConflictException ex)
+                    {
+                        // It finished or was cancelled since the query ran; leave it as it is.
+                        _logger.StuckOperationAlreadyMoved(operation.Id, ex.CurrentStatus);
+                    }
                 }
 
                 if (!result.HasNextPage)

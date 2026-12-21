@@ -78,9 +78,11 @@ Practical solutions for common issues when running BulkSharp in development and 
 
    **Fix:** This is handled internally via `Interlocked` operations on `RecordRowResult`. If you see this error, ensure you are not manually updating `BulkOperation` entities outside of BulkSharp's pipeline.
 
-2. **Multiple application instances processing the same operation.** If two instances of your app pick up the same queued operation, they will conflict.
+2. **Multiple application instances processing the same operation.** Instances that share a database each re-read `Pending` operations, so several can pick up the same one.
 
-   **Fix:** Ensure only one instance of `ChannelsScheduler` is running per operation queue, or use a distributed lock if running multiple instances.
+   **Fix:** None needed with the Entity Framework or in-memory repository: the processor claims the operation with an atomic conditional update and the other instances skip it (log: `was claimed by another worker, skipping`). With a custom repository, override `IBulkOperationRepository.TryClaimAsync` with a conditional write; the default implementation is not atomic across processes.
+
+3. **`BulkOperationConflictException` in logs.** Another writer changed the operation's status first, for example a cancel from another process. The worker stops and keeps the other writer's status; this is expected and needs no action.
 
 ### S3 Connection Failures
 

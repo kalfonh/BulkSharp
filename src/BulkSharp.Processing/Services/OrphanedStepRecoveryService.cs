@@ -61,8 +61,8 @@ internal sealed class OrphanedStepRecoveryService(
                     {
                         operationsWithOrphanedSteps.Add(operation.Id);
                         operation.MarkFailed("Operation had orphaned signal-based steps on application restart");
-                        await operationRepository.UpdateAsync(operation, cancellationToken).ConfigureAwait(false);
-                        logger.RecoveredOrphanedSteps(operationRecovered, operation.Id);
+                        if (await TryUpdateAsync(operation, cancellationToken).ConfigureAwait(false))
+                            logger.RecoveredOrphanedSteps(operationRecovered, operation.Id);
                     }
                 }
 
@@ -106,8 +106,8 @@ internal sealed class OrphanedStepRecoveryService(
                     if (waitingResult.TotalCount == 0)
                     {
                         operation.MarkFailed("Operation was stuck in Running state after application restart");
-                        await operationRepository.UpdateAsync(operation, cancellationToken).ConfigureAwait(false);
-                        logger.MarkedStuckOperationFailed(operation.Id, operation.StartedAt);
+                        if (await TryUpdateAsync(operation, cancellationToken).ConfigureAwait(false))
+                            logger.MarkedStuckOperationFailed(operation.Id, operation.StartedAt);
                     }
                 }
 
@@ -133,6 +133,21 @@ internal sealed class OrphanedStepRecoveryService(
     /// Recovers orphaned WaitingForCompletion row records for a single operation,
     /// using pagination and batch updates.
     /// </summary>
+    /// <summary>Saves a recovered operation; returns false if another writer moved it first (it finished or was cancelled).</summary>
+    private async Task<bool> TryUpdateAsync(BulkOperation operation, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await operationRepository.UpdateAsync(operation, cancellationToken).ConfigureAwait(false);
+            return true;
+        }
+        catch (BulkOperationConflictException ex)
+        {
+            logger.StuckOperationAlreadyMoved(operation.Id, ex.CurrentStatus);
+            return false;
+        }
+    }
+
     private async Task<int> RecoverOrphanedStepsAsync(
         BulkOperation operation,
         DateTime cutoff,
