@@ -246,7 +246,7 @@ Ordered roughly by impact on a production adopter. Items 1–4 and 9 were **(gue
 11. **Docstrings promise re-enqueue** of stuck operations that the code does not do (§3).
 12. **Retry is O(all rows) in memory** (`TypedBulkOperationProcessor.cs:345-370`). *Recount fixed by R-011 (grouped aggregate query); retry still loads the retry-targeted rows themselves. R-011 also fixed retry submitting only the first 1000 failed records.*
 13. **Observability is traces-only and thin:** one `ActivitySource` (`"BulkSharp"`) with a single span in `BulkOperationProcessor`; no `Meter`, no metrics; no health check for the processing host or database (only the gateway's backend check).
-14. **Build hygiene:** root `dotnet build` fails on the pinned SDK; floating versions (`AWSSDK.S3 3.*`, `Http.Resilience 8.*`, `ServiceDiscovery 8.*`, OpenTelemetry `1.*` in samples) make builds non-reproducible and already pull .NET 11-era packages into net8 samples.
+14. *Fixed by R-004 and R-003: the root build works, and every version is pinned in `Directory.Packages.props` with transitive audit on.* **Build hygiene:** root `dotnet build` fails on the pinned SDK; floating versions (`AWSSDK.S3 3.*`, `Http.Resilience 8.*`, `ServiceDiscovery 8.*`, OpenTelemetry `1.*` in samples) make builds non-reproducible and already pull .NET 11-era packages into net8 samples.
 15. **Packaging:** README and CONTRIBUTING disagree on where packages live; nothing is on nuget.org; symbols are built but not published; no CHANGELOG "Unreleased" section; no issue or PR templates; no Dependabot.
 
 ## Starting hypotheses: status after Phase 1

@@ -36,6 +36,16 @@ or run it directly:
 dotnet run --project samples/BulkSharp.Sample.Production.AppHost
 ```
 
+### Package versions
+
+Every package version lives in `Directory.Packages.props` (Central Package Management). Project files
+reference packages without a `Version`. Use exact versions, never floating ones such as `8.*`. Packages that
+ship with .NET (`Microsoft.Extensions.*`, EF Core, ASP.NET Core) have one version per target framework, in the
+conditional groups of that file; add a group there when adding a framework.
+
+Restore audits direct and transitive packages (`NuGetAuditMode=all`), and any advisory fails the build. Fix it
+by raising the package, or the package that brings it in, to a patched version; don't suppress the advisory.
+
 ### Running Tests
 
 ```bash

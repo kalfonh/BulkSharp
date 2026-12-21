@@ -83,6 +83,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - CI restores, builds and tests `BulkSharp.sln` instead of a hand-kept project list, and
   grants `packages: write` only to the tag-only publish job; pull request builds get read-only
   repository access (R-004)
+- Every package version is pinned in `Directory.Packages.props` (Central Package Management);
+  `Directory.Build.targets` is gone and project files reference packages without versions. The
+  floating `AWSSDK.S3 3.*`, `Microsoft.Extensions.Http.Resilience` and
+  `Microsoft.Extensions.ServiceDiscovery` versions are now exact (3.7.511.8; 8.10.0, 9.10.0 and
+  10.11.1; 8.2.2, 9.5.2 and 10.11.1), so the packages' minimum dependency versions no longer
+  change from build to build (R-003)
+- Restore audits transitive packages on every target framework (`NuGetAuditMode=all`), and any
+  advisory fails the build. The samples' net8.0 `Microsoft.Extensions.Hosting`,
+  `Logging.Console` and `DependencyInjection` move to 8.0.1 to drop `System.Text.Json` 8.0.0, and
+  their OpenTelemetry packages are pinned to the 1.20 line, the last with a net8.0 dependency
+  group (R-003)
 
 - Tests that mock `IBulkOperationRepository` with Moq need a setup for `TryClaimAsync`: Moq
   does not run default interface members, so an unset claim returns `false` and the processor

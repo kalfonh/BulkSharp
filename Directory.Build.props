@@ -6,6 +6,11 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <WarningsAsErrors />
   <WarningsNotAsErrors>NU1900</WarningsNotAsErrors>
+    <!-- R-003: audit direct and transitive packages on every restore, whatever the SDK's default.
+         With TreatWarningsAsErrors, any advisory (NU1901-NU1904) fails the build; only NU1900
+         (audit data unreachable) stays a warning. -->
+    <NuGetAudit>true</NuGetAudit>
+    <NuGetAuditMode>all</NuGetAuditMode>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <AnalysisLevel>latest</AnalysisLevel>
     <EnableNETAnalyzers>true</EnableNETAnalyzers>
@@ -32,7 +37,7 @@
 
   <PropertyGroup>
     <!-- Target frameworks shipped by every library package (src/*) and exercised by every test project.
-         Package versions that must follow the target framework live in Directory.Build.targets. -->
+         Package versions, including those that follow the target framework, live in Directory.Packages.props. -->
     <BulkSharpTargetFrameworks>net8.0;net9.0;net10.0</BulkSharpTargetFrameworks>
   </PropertyGroup>
 
@@ -40,10 +45,6 @@
     <Version>0.2.0</Version>
     <UsePackageReferences>false</UsePackageReferences>
   </PropertyGroup>
-
-  <ItemGroup>
-    <PackageReference Include="Microsoft.SourceLink.GitHub" Version="10.0.405" PrivateAssets="All"/>
-  </ItemGroup>
 
   <PropertyGroup Condition="'$(GITHUB_ACTIONS)' == 'true'">
     <ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>
