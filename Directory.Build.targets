@@ -4,7 +4,7 @@
        after the project file has been read. Add a group here when adding a framework to
        BulkSharpTargetFrameworks. -->
   <PropertyGroup Condition="'$(TargetFramework)' == 'net8.0'">
-    <MicrosoftExtensionsVersion>8.0.0</MicrosoftExtensionsVersion>
+    <MicrosoftExtensionsVersion>9.0.23</MicrosoftExtensionsVersion>
     <EntityFrameworkCoreVersion>8.0.34</EntityFrameworkCoreVersion>
     <AspNetCoreVersion>8.0.0</AspNetCoreVersion>
     <MicrosoftExtensionsResilienceVersion>8.*</MicrosoftExtensionsResilienceVersion>
