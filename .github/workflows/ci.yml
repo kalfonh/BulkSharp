@@ -22,10 +22,10 @@ jobs:
         # Keep in sync with BulkSharpTargetFrameworks in Directory.Build.props.
         framework: [net8.0, net9.0, net10.0]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # SDK 10 builds every target (global.json); the 8.0 and 9.0 runtimes run the older tests.
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: |
             8.0.x
@@ -58,9 +58,9 @@ jobs:
     runs-on: ubuntu-latest
     needs: build-test
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
 
@@ -112,7 +112,7 @@ jobs:
           dotnet build samples/BulkSharp.Sample.Dashboard -c Release -p:UsePackageReferences=true
           dotnet build samples/BulkSharp.Sample.Production -c Release -p:UsePackageReferences=true
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: packages
           path: ./artifacts/packages/
@@ -125,11 +125,11 @@ jobs:
       contents: read
       packages: write
     steps:
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: packages
           path: ./artifacts/packages/
