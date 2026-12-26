@@ -81,6 +81,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Several instances picking up the same `Pending` operation no longer leave it stuck in
   `Validating` or wrongly `Failed`: the processor claims it with one conditional update and
   only the winner processes it (R-008, #13)
+- With the in-memory store, a worker racing for a `Pending` operation could skip the claim
+  and process the operation a second time (rows counted twice, or the operation ending
+  `Failed` with "Cannot transition from Running to Running"). Every worker shares the same
+  live operation there, and the processor read its status once per check, so another
+  worker's claim could land between two checks. The processor now decides from a single
+  read. The Entity Framework store was not affected
 - The Entity Framework repository no longer adopts another writer's status on a concurrency
   conflict and reports success. A status that cannot follow the stored one raises
   `BulkOperationConflictException`; the processor then stops and keeps the other writer's

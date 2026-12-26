@@ -350,6 +350,57 @@ public class BulkOperationProcessorTests
             Times.Never);
     }
 
+    [Fact]
+    public async Task ProcessOperationAsync_StatusChangingWhileDeciding_NeverProcessesWithoutWinningTheClaim()
+    {
+        // The in-memory store hands every worker the same live BulkOperation, so another worker's claim can change
+        // its status while this worker is still deciding what to do. Here a background thread keeps flipping the
+        // status between Pending and Validating (as racing claims would) and every claim is lost. Whatever status
+        // the processor sees, it must either stop or claim; it must never go on to process. The processor used to
+        // read the status three times, so it could see Pending at the "already running?" guard, Validating at the
+        // "is it Pending?" check, skip the claim and process anyway. Against that code this test failed within a
+        // second on net8.0 every time; the net10.0 JIT happens to merge the three reads, so it passed there.
+        var operation = new BulkOperation { Id = Guid.NewGuid(), OperationName = "TestOperation", Status = BulkOperationStatus.Pending };
+        var repository = new Mock<IBulkOperationRepository>();
+        repository.Setup(x => x.GetByIdAsync(operation.Id, It.IsAny<CancellationToken>())).ReturnsAsync(operation);
+        repository.Setup(x => x.TryClaimAsync(operation.Id, It.IsAny<BulkOperationStatus>(), It.IsAny<BulkOperationStatus>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
+
+        var processedWithoutClaim = 0;
+        var discovery = new Mock<IBulkOperationDiscovery>();
+        discovery.Setup(x => x.GetOperation(It.IsAny<string>()))
+            .Callback(() => Interlocked.Increment(ref processedWithoutClaim))
+            .Returns((BulkSharp.Core.Domain.Discovery.BulkOperationInfo?)null);
+
+        var processor = new BulkOperationProcessor(
+            repository.Object, discovery.Object, _eventDispatcherMock.Object,
+            new Mock<ILogger<BulkOperationProcessor>>().Object, _serviceProviderMock.Object);
+
+        using var stop = new CancellationTokenSource();
+        var flipper = Task.Factory.StartNew(() =>
+        {
+            while (!stop.IsCancellationRequested)
+            {
+                operation.Status = BulkOperationStatus.Validating;
+                operation.Status = BulkOperationStatus.Pending;
+            }
+        }, TaskCreationOptions.LongRunning);
+
+        try
+        {
+            var budget = System.Diagnostics.Stopwatch.StartNew();
+            while (budget.Elapsed < TimeSpan.FromSeconds(2) && Volatile.Read(ref processedWithoutClaim) == 0)
+                await processor.ProcessOperationAsync(operation.Id);
+        }
+        finally
+        {
+            stop.Cancel();
+            await flipper;
+        }
+
+        processedWithoutClaim.Should().Be(0, "a worker that did not win the claim must not process the operation");
+    }
+
     // Test types for processor dispatch
     public class TestMetadata : IBulkMetadata
     {
