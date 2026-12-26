@@ -75,6 +75,25 @@ internal sealed class BulkOperationProcessor(
 
             operation = claimed;
         }
+        else if (status == BulkOperationStatus.Retrying)
+        {
+            // Claim retries the same way: when one retry reaches several workers (a re-queue, or several instances),
+            // exactly one moves it to Running and runs it. The typed processor reads Running as a claimed retry.
+            if (!await operationRepository.TryClaimAsync(operationId, BulkOperationStatus.Retrying, BulkOperationStatus.Running, cancellationToken).ConfigureAwait(false))
+            {
+                logger.OperationClaimedElsewhere(operationId);
+                return;
+            }
+
+            var claimed = await operationRepository.GetByIdAsync(operationId, CancellationToken.None).ConfigureAwait(false);
+            if (claimed == null)
+            {
+                logger.OperationNotFound(operationId);
+                return;
+            }
+
+            operation = claimed;
+        }
 
         BulkOperationConflictException? conflict = null;
         try

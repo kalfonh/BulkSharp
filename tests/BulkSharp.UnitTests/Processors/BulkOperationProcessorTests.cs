@@ -316,12 +316,18 @@ public class BulkOperationProcessorTests
             SuccessfulRows = 10
         };
 
-        // The processor reads the operation (Retrying here, to skip the claim), then a write conflicts with a cancel.
+        // The processor reads the operation (a retry here), claims it, re-reads it as Running, then a write
+        // conflicts with a cancel.
         var reads = 0;
         _operationRepositoryMock.Setup(x => x.GetByIdAsync(operationId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(() => reads++ == 0
-                ? new BulkOperation { Id = operationId, OperationName = "TestOperation", Status = BulkOperationStatus.Retrying }
-                : stored);
+            .ReturnsAsync(() => reads++ switch
+            {
+                0 => new BulkOperation { Id = operationId, OperationName = "TestOperation", Status = BulkOperationStatus.Retrying },
+                1 => new BulkOperation { Id = operationId, OperationName = "TestOperation", Status = BulkOperationStatus.Running },
+                _ => stored
+            });
+        _operationRepositoryMock.Setup(x => x.TryClaimAsync(operationId, BulkOperationStatus.Retrying, BulkOperationStatus.Running, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
         _operationDiscoveryMock.Setup(x => x.GetOperation("TestOperation"))
             .Returns(new BulkSharp.Core.Domain.Discovery.BulkOperationInfo
             {
@@ -348,6 +354,35 @@ public class BulkOperationProcessorTests
         _eventDispatcherMock.Verify(
             x => x.DispatchAsync(It.IsAny<BulkSharp.Core.Domain.Events.BulkOperationCompletedEvent>(), It.IsAny<CancellationToken>()),
             Times.Never);
+    }
+
+    [Fact]
+    public async Task ProcessOperationAsync_Retrying_ClaimsTheRetryBeforeRunningIt()
+    {
+        var operation = new BulkOperation { Id = Guid.NewGuid(), OperationName = "TestOperation", Status = BulkOperationStatus.Retrying };
+        _operationRepositoryMock.Setup(x => x.GetByIdAsync(operation.Id, It.IsAny<CancellationToken>())).ReturnsAsync(operation);
+
+        await _processor.ProcessOperationAsync(operation.Id);
+
+        _operationRepositoryMock.Verify(
+            x => x.TryClaimAsync(operation.Id, BulkOperationStatus.Retrying, BulkOperationStatus.Running, It.IsAny<CancellationToken>()),
+            Times.Once);
+        _operationDiscoveryMock.Verify(x => x.GetOperation("TestOperation"), Times.Once);
+    }
+
+    [Fact]
+    public async Task ProcessOperationAsync_RetryClaimedElsewhere_DoesNotRunOrSave()
+    {
+        var operation = new BulkOperation { Id = Guid.NewGuid(), OperationName = "TestOperation", Status = BulkOperationStatus.Retrying };
+        _operationRepositoryMock.Setup(x => x.GetByIdAsync(operation.Id, It.IsAny<CancellationToken>())).ReturnsAsync(operation);
+        _operationRepositoryMock.Setup(x => x.TryClaimAsync(operation.Id, BulkOperationStatus.Retrying, BulkOperationStatus.Running, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
+
+        await _processor.ProcessOperationAsync(operation.Id);
+
+        _operationDiscoveryMock.Verify(x => x.GetOperation(It.IsAny<string>()), Times.Never);
+        _operationRepositoryMock.Verify(x => x.UpdateAsync(It.IsAny<BulkOperation>(), It.IsAny<CancellationToken>()), Times.Never);
+        operation.Status.Should().Be(BulkOperationStatus.Retrying);
     }
 
     [Fact]

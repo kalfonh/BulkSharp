@@ -43,7 +43,7 @@ stateDiagram-v2
 - **Validating to Running**: After all rows are streamed and validated, the processor transitions to the processing phase.
 - **Running to CompletedWithErrors**: The processor finishes all rows but at least one row has a Failed or TimedOut state.
 - **CompletedWithErrors to Retrying**: `RetryFailedRowsAsync` snapshots error history, resets failed row records, and re-schedules the operation.
-- **Retrying to Running**: The processor detects the `Retrying` status and enters the retry path, transitioning to `Running` immediately.
+- **Retrying to Running**: The processor claims the retry with `TryClaimAsync(id, Retrying, Running)` and enters the retry path. If the same retry reaches several workers, only the one whose claim succeeds runs it; the others skip it.
 - **Pending, Validating or Running to Cancelled**: `CancelBulkOperationAsync` saves `Cancelled`. A worker in the same process stops at once through its cancellation token. A worker in another process (for example an API host with `AddBulkSharpApi()` and a separate worker) sees the stored status at its next flush and stops: every `FlushBatchSize` rows (default 100) when rows run one at a time, within about one second with `MaxRowConcurrency` above 1, and at the next validation batch while `Validating`. Rows interrupted by the cancel go back to `Pending`; they are not counted as processed or failed.
 
 ---
@@ -217,7 +217,7 @@ Scheduler re-queues operation
 
 ```
 Processor detects Status = Retrying
-  -> Status = Running
+  -> Claims it: TryClaimAsync(id, Retrying, Running); a worker that loses the claim stops here
   -> Load retry rows: State=Pending, MinRetryAttempt >= 1
   -> For each row:
        Deserialize TRow from RowData

@@ -35,7 +35,9 @@ internal sealed class TypedBulkOperationProcessor<T, TMetadata, TRow>(
         TMetadata metadata,
         CancellationToken cancellationToken = default)
     {
-        if (operation.Status == BulkOperationStatus.Retrying)
+        // Running here means the operation processor already claimed a retry (Retrying to Running); a fresh run
+        // arrives as Validating. Retrying means a caller that did not claim it first.
+        if (operation.Status is BulkOperationStatus.Retrying or BulkOperationStatus.Running)
         {
             await ProcessRetryAsync(operation, operationInstance, metadata, cancellationToken).ConfigureAwait(false);
             return;
@@ -230,9 +232,13 @@ internal sealed class TypedBulkOperationProcessor<T, TMetadata, TRow>(
     {
         var opInfo = operationDiscovery.GetOperation(operation.OperationName);
 
-        // Transition to Running
-        operation.MarkRunning();
-        await operationRepository.UpdateAsync(operation, cancellationToken).ConfigureAwait(false);
+        // Transition to Running, unless the claim already did
+        if (operation.Status == BulkOperationStatus.Retrying)
+        {
+            operation.MarkRunning();
+            await operationRepository.UpdateAsync(operation, cancellationToken).ConfigureAwait(false);
+        }
+
         logger.TransitioningToProcessing(operation.Id);
 
         try
