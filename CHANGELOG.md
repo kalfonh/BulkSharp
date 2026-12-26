@@ -73,6 +73,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `Logging.Console` and `DependencyInjection` move to 8.0.1 to drop `System.Text.Json` 8.0.0, and
   their OpenTelemetry packages are pinned to the 1.20 line, the last with a net8.0 dependency
   group (R-003)
+- Dependency updates: `CsvHelper` 30.1.0 (from 30.0.1), `Swashbuckle.AspNetCore` 6.9.0 (from
+  6.6.2), and on net8.0 `Microsoft.Extensions.DependencyInjection.Abstractions` 8.0.2,
+  `Hosting.Abstractions` 8.0.1, `Logging.Abstractions` 8.0.3 and `Options` 8.0.2 (from 8.0.0).
+  These raise the packages' minimum dependency versions. Test tooling moves to xunit 2.9.3,
+  `xunit.runner.visualstudio` 2.8.2, Moq 4.21.0, FluentAssertions 6.12.2 and
+  `Microsoft.NET.Test.Sdk` 17.14.2
 
 - Tests that mock `IBulkOperationRepository` with Moq need a setup for `TryClaimAsync`: Moq
   does not run default interface members, so an unset claim returns `false` and the processor

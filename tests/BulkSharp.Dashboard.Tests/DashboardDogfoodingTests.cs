@@ -28,15 +28,17 @@ public class DashboardDogfoodingTests
     {
         var data = new TheoryData<Type>();
 
-        var components = typeof(BulkSharpApiClient).Assembly
-            .GetTypes()
-            .Where(t => typeof(IComponent).IsAssignableFrom(t) && !t.IsAbstract);
-
-        foreach (var component in components)
+        foreach (var component in DiscoverComponents())
             data.Add(component);
 
         return data;
     }
+
+    private static List<Type> DiscoverComponents() =>
+        typeof(BulkSharpApiClient).Assembly
+            .GetTypes()
+            .Where(t => typeof(IComponent).IsAssignableFrom(t) && !t.IsAbstract)
+            .ToList();
 
     [Theory]
     [MemberData(nameof(DashboardComponents))]
@@ -85,7 +87,7 @@ public class DashboardDogfoodingTests
     [Fact]
     public void ComponentDiscovery_FindsTheDashboardComponents()
     {
-        var components = DashboardComponents().Select(row => (Type)row[0]!).ToList();
+        var components = DiscoverComponents();
 
         Assert.True(components.Count >= 5, $"Only discovered {components.Count} components.");
     }

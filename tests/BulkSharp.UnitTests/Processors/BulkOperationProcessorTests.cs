@@ -59,7 +59,7 @@ public class BulkOperationProcessorTests
             x => x.Log(
                 LogLevel.Error,
                 It.IsAny<EventId>(),
-                It.Is<It.IsAnyType>((v, t) => v.ToString()!.Contains("not found")),
+                It.Is<It.IsAnyType>((v, t) => v != null && v.ToString()!.Contains("not found")),
                 It.IsAny<Exception>(),
                 It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
             Times.Once);
