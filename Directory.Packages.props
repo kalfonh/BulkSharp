@@ -21,7 +21,7 @@
   <ItemGroup>
     <PackageVersion Include="AWSSDK.S3" Version="3.7.511.8" />
     <PackageVersion Include="CsvHelper" Version="30.0.1" />
-    <PackageVersion Include="Swashbuckle.AspNetCore" Version="6.6.2" />
+    <PackageVersion Include="Swashbuckle.AspNetCore" Version="6.9.0" />
 
     <!-- Samples only (net8.0 / net9.0 hosts, not shipped). OpenTelemetry 1.21+ dropped its
          net8.0 dependency group and pulls Microsoft.Extensions 11 into net8.0 hosts, so the

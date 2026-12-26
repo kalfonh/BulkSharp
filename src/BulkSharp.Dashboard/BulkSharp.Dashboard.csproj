@@ -18,6 +18,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="Swashbuckle.AspNetCore" />
     <ProjectReference Include="..\BulkSharp.Api\BulkSharp.Api.csproj" />
     <ProjectReference Include="..\BulkSharp.Core\BulkSharp.Core.csproj" />
     <ProjectReference Include="..\BulkSharp.Processing\BulkSharp.Processing.csproj" />
