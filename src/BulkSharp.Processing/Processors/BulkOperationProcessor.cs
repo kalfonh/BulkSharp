@@ -33,22 +33,28 @@ internal sealed class BulkOperationProcessor(
             return;
         }
 
+        // Decide from one read of the status. A store may hand every worker the same live instance (the in-memory
+        // store does), so another worker's claim can change Status between two reads. Reading it once per check let
+        // a worker see Pending at the "already running?" guard, then Validating at the "is it Pending?" check, skip
+        // the claim and process the operation a second time.
+        var status = operation.Status;
+
         // Guard against re-processing already completed/failed/cancelled operations
-        if (operation.Status is BulkOperationStatus.Completed or BulkOperationStatus.CompletedWithErrors or BulkOperationStatus.Failed or BulkOperationStatus.Cancelled)
+        if (status is BulkOperationStatus.Completed or BulkOperationStatus.CompletedWithErrors or BulkOperationStatus.Failed or BulkOperationStatus.Cancelled)
         {
-            logger.OperationInTerminalState(operationId, operation.Status);
+            logger.OperationInTerminalState(operationId, status);
             return;
         }
 
         // Guard against double-processing on re-queue
-        if (operation.Status is BulkOperationStatus.Running or BulkOperationStatus.Validating)
+        if (status is BulkOperationStatus.Running or BulkOperationStatus.Validating)
         {
             logger.OperationAlreadyRunning(operationId);
             return;
         }
 
         var claimedFromPending = false;
-        if (operation.Status == BulkOperationStatus.Pending)
+        if (status == BulkOperationStatus.Pending)
         {
             // Claim atomically: when several instances pick up the same Pending operation, exactly one wins.
             if (!await operationRepository.TryClaimAsync(operationId, BulkOperationStatus.Pending, BulkOperationStatus.Validating, cancellationToken).ConfigureAwait(false))

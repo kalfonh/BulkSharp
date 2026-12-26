@@ -81,6 +81,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Several instances picking up the same `Pending` operation no longer leave it stuck in
   `Validating` or wrongly `Failed`: the processor claims it with one conditional update and
   only the winner processes it (R-008, #13)
+- With the in-memory store, a worker racing for a `Pending` operation could skip the claim
+  and process the operation a second time (rows counted twice, or the operation ending
+  `Failed` with "Cannot transition from Running to Running"). Every worker shares the same
+  live operation there, and the processor read its status once per check, so another
+  worker's claim could land between two checks. The processor now decides from a single
+  read. The Entity Framework store was not affected
 - The Entity Framework repository no longer adopts another writer's status on a concurrency
   conflict and reports success. A status that cannot follow the stored one raises
   `BulkOperationConflictException`; the processor then stops and keeps the other writer's
@@ -134,6 +140,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `Aspire.Hosting.AppHost` advisory (GHSA-f7vh-h5g3-7jrh) and the Critical
   `Aspire.Dashboard.Sdk` advisory (GHSA-4g86-54fm-h9h8), and pins `Microsoft.Bcl.Cryptography`
   10.0.16 over the vulnerable 10.0.14 that Aspire.Hosting.SqlServer brings in
+- The Aspire AppHost sample pins `YamlDotNet` 18.1.2 over the 18.1.0 that Aspire.Hosting.AppHost
+  brings in, which has a High advisory (GHSA-r5w3-c3gf-w53h) and stopped the solution restoring
   (GHSA-jhxf-6qff-p2jg). The sample is not shipped; the packages are unaffected (R-004)
 
 ## [0.2.0] - 2026-08-09
