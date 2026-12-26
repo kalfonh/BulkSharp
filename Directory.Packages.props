@@ -20,7 +20,7 @@
   <!-- Same version on every target framework. -->
   <ItemGroup>
     <PackageVersion Include="AWSSDK.S3" Version="3.7.511.8" />
-    <PackageVersion Include="CsvHelper" Version="30.0.1" />
+    <PackageVersion Include="CsvHelper" Version="30.1.0" />
     <PackageVersion Include="Swashbuckle.AspNetCore" Version="6.6.2" />
 
     <!-- Samples only (net8.0 / net9.0 hosts, not shipped). OpenTelemetry 1.21+ dropped its
