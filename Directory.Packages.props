@@ -104,5 +104,9 @@
          advisory (GHSA-jhxf-6qff-p2jg). Drop this and its PackageReference once Aspire ships
          with a patched version. -->
     <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
+    <!-- AppHost sample only: Aspire.Hosting.AppHost 13.6.5 brings in YamlDotNet 18.1.0, which has a High
+         advisory (GHSA-r5w3-c3gf-w53h). Drop this and its PackageReference once Aspire ships
+         with a patched version. -->
+    <PackageVersion Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
 </Project>

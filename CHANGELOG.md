@@ -140,6 +140,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `Aspire.Hosting.AppHost` advisory (GHSA-f7vh-h5g3-7jrh) and the Critical
   `Aspire.Dashboard.Sdk` advisory (GHSA-4g86-54fm-h9h8), and pins `Microsoft.Bcl.Cryptography`
   10.0.16 over the vulnerable 10.0.14 that Aspire.Hosting.SqlServer brings in
+- The Aspire AppHost sample pins `YamlDotNet` 18.1.2 over the 18.1.0 that Aspire.Hosting.AppHost
+  brings in, which has a High advisory (GHSA-r5w3-c3gf-w53h) and stopped the solution restoring
   (GHSA-jhxf-6qff-p2jg). The sample is not shipped; the packages are unaffected (R-004)
 
 ## [0.2.0] - 2026-08-09

@@ -14,8 +14,9 @@
   <ItemGroup>
     <PackageReference Include="Aspire.Hosting.AppHost" />
     <PackageReference Include="Aspire.Hosting.SqlServer" />
-    <!-- Raises a vulnerable transitive version; see Directory.Packages.props. -->
+    <!-- Raise vulnerable transitive versions; see Directory.Packages.props. -->
     <PackageReference Include="Microsoft.Bcl.Cryptography" />
+    <PackageReference Include="YamlDotNet" />
   </ItemGroup>
 
   <ItemGroup>
