@@ -87,6 +87,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   live operation there, and the processor read its status once per check, so another
   worker's claim could land between two checks. The processor now decides from a single
   read. The Entity Framework store was not affected
+- A retry is now claimed like a first run: the processor moves the operation from `Retrying` to
+  `Running` with `TryClaimAsync`, and only the worker whose claim succeeds runs it. Before, every
+  worker that received the same retry (a re-queue, or several instances) ran the retried rows,
+  and the operation could end `Failed` with "Cannot transition from Running to Running"
 - The Entity Framework repository no longer adopts another writer's status on a concurrency
   conflict and reports success. A status that cannot follow the stored one raises
   `BulkOperationConflictException`; the processor then stops and keeps the other writer's
