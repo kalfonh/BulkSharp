@@ -41,7 +41,7 @@
     <PackageVersion Include="BulkSharp.Files.S3" Version="$(Version)" />
 
     <!-- Test tooling -->
-    <PackageVersion Include="AngleSharp" Version="1.11.2" />
+    <PackageVersion Include="AngleSharp" Version="1.11.4" />
     <PackageVersion Include="bunit" Version="1.40.0" />
     <PackageVersion Include="FluentAssertions" Version="6.12.2" />
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="17.14.2" />
